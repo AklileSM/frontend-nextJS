@@ -1,14 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Logo } from './Logo';
 
 const links = [
-  { href: '#product', label: 'Product' },
-  { href: '#robot', label: 'Robot' },
-  { href: '#lab', label: 'Lab' },
-  { href: '/demo', label: 'Demo' },
+  { href: '#model', label: 'Data model' },
+  { href: '#viewers', label: 'Viewers' },
+  { href: '#reports', label: 'Reports' },
+  { href: '#access', label: 'Access' },
 ];
 
 export function LandingNav() {
@@ -25,37 +26,37 @@ export function LandingNav() {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-40 transition-colors duration-200 ${
-        scrolled || open ? 'bg-base-950' : 'bg-transparent'
+        scrolled ? 'border-b border-base-800 bg-base-950/85 backdrop-blur' : 'border-b border-transparent'
       }`}
     >
-      <nav className="mx-auto flex max-w-[1240px] items-center justify-between px-6 py-4 sm:px-10">
+      <nav className="mx-auto flex max-w-[1480px] items-center justify-between px-8 py-4 sm:px-12 lg:px-24 xl:px-32">
         <Logo />
 
-        <div className="hidden items-center gap-9 md:flex">
+        <div className="hidden items-center gap-10 md:flex">
           {links.map((l) => (
             <a
               key={l.href}
               href={l.href}
-              className="text-[15px] text-ink-300 transition-colors hover:text-white"
+              className="text-[16px] font-medium text-ink-200 transition-colors hover:text-white"
             >
               {l.label}
             </a>
           ))}
         </div>
 
-        <div className="hidden items-center gap-6 md:flex">
-          <a
+        <div className="hidden items-center gap-3 md:flex">
+          <Link
             href="/login"
-            className="text-[15px] text-ink-300 transition-colors hover:text-white"
+            className="rounded-md px-4 py-2 text-[15px] font-medium text-ink-200 transition-colors hover:text-white"
           >
             Sign in
-          </a>
-          <a
+          </Link>
+          <Link
             href="/register"
-            className="rounded-md bg-amber-500 px-4 py-2 text-[15px] font-semibold text-base-950 transition-colors hover:bg-amber-400"
+            className="rounded-md bg-amber-500 px-5 py-2.5 text-[15px] font-semibold text-base-950 transition-colors hover:bg-amber-400"
           >
             Get started
-          </a>
+          </Link>
         </div>
 
         <button
@@ -63,42 +64,47 @@ export function LandingNav() {
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex h-10 w-10 items-center justify-center text-white md:hidden"
+          className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-md border border-base-700 text-white"
         >
-          {open ? <X size={20} /> : <Menu size={20} />}
+          {open ? <X size={18} /> : <Menu size={18} />}
         </button>
       </nav>
 
-      {open && (
-        <div className="bg-base-950 px-6 pb-6 sm:px-10 md:hidden">
-          <div className="flex flex-col">
-            {links.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                onClick={() => setOpen(false)}
-                className="py-3 text-[16px] text-ink-300 hover:text-white"
-              >
-                {l.label}
-              </a>
-            ))}
+      <div
+        className={`md:hidden overflow-hidden border-t border-base-800 bg-base-950 transition-[max-height,opacity] duration-200 ${
+          open ? 'max-h-[28rem] opacity-100' : 'max-h-0 opacity-0'
+        }`}
+        aria-hidden={!open}
+      >
+        <div className="flex flex-col gap-1 px-8 py-5 sm:px-12">
+          {links.map((l) => (
             <a
+              key={l.href}
+              href={l.href}
+              onClick={() => setOpen(false)}
+              className="rounded-md px-2 py-2.5 text-[15px] text-ink-200 hover:bg-base-900 hover:text-white"
+            >
+              {l.label}
+            </a>
+          ))}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Link
               href="/login"
               onClick={() => setOpen(false)}
-              className="py-3 text-[16px] text-ink-300 hover:text-white"
+              className="rounded-md border border-base-700 px-3 py-2.5 text-center text-[14px] font-medium text-white"
             >
               Sign in
-            </a>
-            <a
+            </Link>
+            <Link
               href="/register"
               onClick={() => setOpen(false)}
-              className="mt-3 rounded-md bg-amber-500 px-4 py-3 text-center text-[15px] font-semibold text-base-950"
+              className="rounded-md bg-amber-500 px-3 py-2.5 text-center text-[14px] font-semibold text-base-950"
             >
               Get started
-            </a>
+            </Link>
           </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }
