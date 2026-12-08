@@ -25,6 +25,8 @@ export type RobotAssistantAction = {
   tab?: RobotAssistantTab;
   /** For open_page: which page of the app to show (components/assistant/assistantPages.ts). */
   page?: AssistantPage;
+  /** For open_page on the Room explorer: the room's slug, to open it at that room. */
+  room?: string;
 };
 
 /** What the conversation is building, so the page can show it filling in. */

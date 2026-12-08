@@ -29,20 +29,33 @@ export function pageOf(pathname: string): AssistantPage {
   return 'other';
 }
 
-/** Where a page is. Project pages need a project; null when there's none to go to. */
-export function pageHref(page: AssistantPage, projectSlug: string): string | null {
+/**
+ * Where a page is. Project pages need a project; null when there's none to go to. The Files page
+ * shows one day (`date`, as the sidebar calendar links it); the Room explorer can open at a room.
+ */
+export function pageHref(
+  page: AssistantPage,
+  projectSlug: string,
+  extra: { room?: string; date?: string | null } = {},
+): string | null {
   const slug = encodeURIComponent(projectSlug);
   switch (page) {
     case 'home':
       return projectSlug ? `/app/projects/${slug}` : null;
     case 'files':
-      return projectSlug ? `/app/projects/${slug}/files` : null;
+      if (!projectSlug) return null;
+      return extra.date
+        ? `/app/projects/${slug}/files?date=${encodeURIComponent(extra.date)}`
+        : `/app/projects/${slug}/files`;
     case 'robots':
       return '/app/robots';
     case 'compare':
       return projectSlug ? `/app/compare?project=${slug}` : '/app/compare';
     case 'room_explorer':
-      return projectSlug ? `/app/room-explorer?project=${slug}` : '/app/room-explorer';
+      if (!projectSlug) return '/app/room-explorer';
+      return extra.room
+        ? `/app/room-explorer?project=${slug}&room=${encodeURIComponent(extra.room)}`
+        : `/app/room-explorer?project=${slug}`;
     case 'profile':
       return '/app/profile';
     case 'admin':

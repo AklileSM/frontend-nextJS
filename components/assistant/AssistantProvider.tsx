@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { listProjects } from '@/services/apiClient';
+import { getExplorerDatesSummaryForProject, listProjects } from '@/services/apiClient';
+import { useSelectedDate } from '@/context/SelectedDateContext';
 import type { ApiProject, ApiRobotMission, ApiRobotSummary } from '@/types/api';
 import type { RobotAssistantAction, RobotAssistantDraft, RobotAssistantTab } from '@/services/api/robotAssistant';
 import { AssistantLauncher } from '@/app/app/robots/_components/AssistantLauncher';
@@ -51,6 +52,8 @@ const WorkspaceContext = createContext<RobotWorkspace | null>(null);
 const PROJECT_KEY = 'sitescope-assistant-project';
 const ROBOT_KEY = 'sitescope-assistant-robot';
 const SIDEBAR_PROJECT_KEY = 'sidebar.lastProjectSlug';
+// The sidebar calendar's date scope (components/layout/MiniCalendar.tsx).
+const CALENDAR_SCOPE = 'home';
 const CONNECTION_RECONCILE_MS = 5 * 60 * 1000;
 const CONNECTION_RECONCILE_POLL_MS = 2000;
 
@@ -176,6 +179,31 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     };
   }, [connection.command, connectionState, refresh, robotId]);
 
+  // The Files page shows one day and is blank without one, so open it the way the sidebar
+  // calendar does: on the day picked there if this project has captures that day, otherwise on
+  // the project's latest captured day.
+  const { getDateForScope, setDateForScope } = useSelectedDate();
+  const openFiles = async () => {
+    const slug = projectSlug;
+    let date: string | null = null;
+    if (selectedProject) {
+      try {
+        const summary = await getExplorerDatesSummaryForProject(selectedProject.id);
+        const days = Object.entries(summary.dates)
+          .filter(([, c]) => c.images + c.videos + c.pointclouds + c.pdfs > 0)
+          .map(([day]) => day)
+          .sort();
+        const picked = getDateForScope(CALENDAR_SCOPE);
+        date = picked && days.includes(picked) ? picked : days[days.length - 1] ?? null;
+      } catch {
+        date = null;
+      }
+    }
+    if (date) setDateForScope(CALENDAR_SCOPE, date);
+    const href = pageHref('files', slug, { date });
+    if (href) router.push(href);
+  };
+
   const pageHandlers = useRef<AssistantPageHandlers | null>(null);
   const [draft, setDraft] = useState<RobotAssistantDraft | null>(null);
   const draftRef = useRef<RobotAssistantDraft | null>(null);
@@ -192,7 +220,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     onAction: (action) => {
       // Pages are opened from here, whichever page the chat is on.
       if (action.type === 'open_page') {
-        const href = action.page ? pageHref(action.page, projectSlug) : null;
+        if (action.page === 'files') {
+          void openFiles();
+          return;
+        }
+        const href = action.page ? pageHref(action.page, projectSlug, { room: action.room }) : null;
         if (href) router.push(href);
         return;
       }
