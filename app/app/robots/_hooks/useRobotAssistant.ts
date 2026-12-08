@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendRobotAssistantMessage } from '@/services/api/robotAssistant';
+import { cancelRobotMission } from '@/services/api/robots';
 import type {
   RobotAssistantAction,
   RobotAssistantDraft,
@@ -9,6 +10,7 @@ import type {
   RobotAssistantState,
 } from '@/services/api/robotAssistant';
 import type { ApiRobotCommand, ApiRobotMission } from '@/types/api';
+import type { AssistantPage } from '@/components/assistant/assistantPages';
 import { isActiveMissionStatus } from '../_lib/missions';
 import { parseUtcTimestamp } from '../_lib/robotMap';
 
@@ -17,11 +19,17 @@ export type AssistantMessage = {
   role: 'user' | 'assistant';
   text: string;
   error?: boolean;
+  /** A line from the app itself ("Now on project X"), never sent to the assistant. */
+  note?: boolean;
 };
 
 type Options = {
   projectSlug: string;
+  /** The project's name, for the note shown when the chat moves to another project. */
+  projectName?: string;
   robotId: string;
+  /** The app page the chat is open on, so the assistant knows where "here" is. */
+  page?: AssistantPage;
   connected: boolean;
   /** The robot's latest connect/disconnect command, to tell when one the assistant asked for fails. */
   latestCommand: ApiRobotCommand | null;
@@ -33,6 +41,22 @@ type Options = {
   onReply?: (reply: string, voice: boolean) => void;
 };
 
+/* The messages the backend answers without waiting for a model (robot_assistant.py: _STOP_RE,
+ * _QUESTION_RE, _CANCEL_RE and the short-cancel rule). Kept as a subset of those, so a stop sent
+ * ahead of a pending reply is answered at once on the server too. */
+const STOP_RE = /\b(stop|halt|abort|freeze)\b/i;
+const CANCEL_RE = /^\s*(cancel|never ?mind|forget (it|that)|start over)\b/i;
+const QUESTION_RE =
+  /^\s*(what|what's|whats|how|how's|why|when|where|who|which)\b|^\s*(is|are|do|does|did|can|could|should|would|will|was|were|has|have)\s+(it|this|that|there|you|i|we|they|he|she|the|a|an|my|your|our|any|anything|something)\b/i;
+
+/** A stop or a short cancel: sent straight away, ahead of anything still waiting for a reply. */
+export function isUrgentStop(text: string, awaiting?: string | null): boolean {
+  // While a schedule name is asked for, "stop" may be the name.
+  if (awaiting === 'name') return false;
+  if (STOP_RE.test(text) && !QUESTION_RE.test(text)) return true;
+  return CANCEL_RE.test(text) && text.trim().split(/\s+/).length <= 3;
+}
+
 function browserTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -41,14 +65,20 @@ function browserTimezone(): string {
   }
 }
 
+/** Replies that only change what's on screen. One overtaken by a stop is dropped, never followed. */
+const NAVIGATION_ACTIONS = new Set<RobotAssistantAction['type']>(['open_tab', 'open_page']);
+
 /**
- * Holds the assistant conversation for the robots page. It lives on the page rather than in the
- * chat panel so the conversation survives closing the panel, and so it can follow up by itself:
- * when a capture it started finishes, or a connect/disconnect it asked for completes, it says so.
+ * Holds the assistant conversation for the whole app (components/assistant/AssistantProvider).
+ * It lives above the pages rather than in the chat panel so the conversation survives closing the
+ * panel and moving between pages, and so it can follow up by itself: when a capture it started
+ * finishes, or a connect/disconnect it asked for completes, it says so.
  */
 export function useRobotAssistant({
   projectSlug,
+  projectName,
   robotId,
+  page,
   connected,
   latestCommand,
   missions,
@@ -58,8 +88,14 @@ export function useRobotAssistant({
 }: Options) {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [sending, setSending] = useState(false);
-  /* One request at a time; anything sent meanwhile waits its turn instead of being dropped. */
+  /* One request at a time; anything sent meanwhile waits its turn instead of being dropped. A stop
+   * is the exception: it goes out at once, so up to two requests can be on their way. */
   const busy = useRef(false);
+  const inFlight = useRef(0);
+  /* Bumped by a stop or a new chat. A reply to a request sent before that is stale: its state and
+   * draft would undo the stop, so they are dropped. */
+  const epoch = useRef(0);
+  const lastStopEpoch = useRef(0);
   const queue = useRef<Array<{ text: string; voice: boolean; history: AssistantMessage[] }>>([]);
   const messagesRef = useRef<AssistantMessage[]>([]);
   messagesRef.current = messages;
@@ -72,19 +108,52 @@ export function useRobotAssistant({
   const connectRequestedAt = useRef(0);
   const callbacks = useRef({ onAction, onDraft, onReply });
   callbacks.current = { onAction, onDraft, onReply };
+  /* Turns before this index belong to an earlier project or robot: shown, but not sent. */
+  const historyStart = useRef(0);
+  const projectNameRef = useRef(projectName);
+  projectNameRef.current = projectName;
 
   const push = useCallback((message: Omit<AssistantMessage, 'id'>) => {
     const id = nextId.current++;
     setMessages((current) => [...current, { ...message, id }]);
   }, []);
 
-  // A new project or robot is a new conversation.
+  /* Cancels a capture that a reply overtaken by a stop had started. The endpoint is the robots
+   * page's own and leaves a capture that already finished or is already stopping as it is. */
+  const cancelLate = useCallback(
+    async (missionId: string, voice: boolean) => {
+      try {
+        const mission = await cancelRobotMission(missionId);
+        if (isActiveMissionStatus(mission.status) || mission.status === 'cancelled') {
+          const text = 'That capture is cancelled, since you said stop.';
+          push({ role: 'assistant', text });
+          callbacks.current.onReply?.(text, voice);
+        }
+        callbacks.current.onAction({ type: 'mission_cancelled', mission_id: missionId });
+      } catch (err) {
+        const text = `I couldn't cancel that capture: ${err instanceof Error ? err.message : 'unknown error'}. Use the Stop button.`;
+        push({ role: 'assistant', text, error: true });
+        callbacks.current.onReply?.(text, voice);
+      }
+    },
+    [push],
+  );
+
+  // A new project or robot is a new conversation. What was said stays on screen, with a note, but
+  // none of it is sent along: it was about another project's waypoints and schedules.
   useEffect(() => {
+    epoch.current += 1;
+    queue.current = [];
     stateRef.current = null;
     watchedMissions.current.clear();
     pendingConnection.current = null;
-    setMessages([]);
     callbacks.current.onDraft(null);
+    if (messagesRef.current.length === 0) return;
+    const where = [projectNameRef.current || projectSlug, robotId].filter(Boolean).join(', robot ');
+    const note = { id: nextId.current++, role: 'assistant' as const, text: `Now on ${where}. Starting fresh.`, note: true };
+    messagesRef.current = [...messagesRef.current, note];
+    historyStart.current = messagesRef.current.length;
+    setMessages((current) => [...current, note]);
   }, [projectSlug, robotId]);
 
   const post = useCallback(
@@ -97,6 +166,8 @@ export function useRobotAssistant({
         push({ role: 'assistant', text: 'Pick a project and a robot first.', error: true });
         return;
       }
+      const sentIn = epoch.current;
+      inFlight.current += 1;
       busy.current = true;
       setSending(true);
       try {
@@ -111,10 +182,27 @@ export function useRobotAssistant({
           event: extra.event,
           mission_id: extra.missionId,
           history: (extra.history ?? [])
-            .filter((turn) => !turn.error)
+            .filter((turn) => !turn.error && !turn.note)
             .slice(-8)
             .map(({ role, text }) => ({ role, text })),
+          page,
         });
+        if (sentIn !== epoch.current) {
+          // Overtaken by a new chat or another project: nothing of it belongs in the new one.
+          if (lastStopEpoch.current <= sentIn) return;
+          // Overtaken by a stop. What it did still shows and refreshes the page, but its state and
+          // draft are dropped, and anything it set moving is stopped as well.
+          if (response.reply) push({ role: 'assistant', text: `Before you said stop: ${response.reply}` });
+          const action = response.action;
+          // Changing what's on screen after a stop would only surprise; that part is dropped.
+          if (action && !NAVIGATION_ACTIONS.has(action.type)) {
+            callbacks.current.onAction(action);
+            // The capture it started may have reached the server after the stop did. Cancel that
+            // capture by its id, so a newer one asked for since the stop is left alone.
+            if (action.type === 'mission_started' && action.mission_id) void cancelLate(action.mission_id, voice);
+          }
+          return;
+        }
         stateRef.current = response.state;
         callbacks.current.onDraft(response.draft);
         if (response.reply) {
@@ -132,15 +220,36 @@ export function useRobotAssistant({
           callbacks.current.onAction(action);
         }
       } catch (err) {
+        if (sentIn !== epoch.current) return;
         const text = err instanceof Error ? err.message : 'Could not reach the assistant.';
         push({ role: 'assistant', text, error: true });
         callbacks.current.onReply?.(text, voice);
       } finally {
-        busy.current = false;
-        setSending(false);
+        inFlight.current -= 1;
+        busy.current = inFlight.current > 0;
+        setSending(inFlight.current > 0);
       }
     },
-    [connected, projectSlug, push, robotId],
+    [cancelLate, connected, page, projectSlug, push, robotId],
+  );
+
+  /* A stop goes out at once instead of waiting behind a reply that may take a while (a large model
+   * can take several seconds). Messages still waiting were said before it, so they are dropped. */
+  const sendStop = useCallback(
+    async (text: string, voice: boolean, history: AssistantMessage[]) => {
+      epoch.current += 1;
+      lastStopEpoch.current = epoch.current;
+      const dropped = queue.current.length;
+      queue.current = [];
+      if (dropped) {
+        push({
+          role: 'assistant',
+          text: `I didn't send your ${dropped === 1 ? 'last message' : `last ${dropped} messages`} because you said stop.`,
+        });
+      }
+      await post(text, voice, { history });
+    },
+    [post, push],
   );
 
   const drain = useCallback(async () => {
@@ -155,12 +264,16 @@ export function useRobotAssistant({
       const trimmed = text.trim();
       if (!trimmed) return;
       lastVoice.current = voice;
-      const history = [...messagesRef.current];
+      const history = messagesRef.current.slice(historyStart.current);
       push({ role: 'user', text: trimmed });
+      if (isUrgentStop(trimmed, stateRef.current?.awaiting)) {
+        await sendStop(trimmed, voice, history);
+        return;
+      }
       queue.current.push({ text: trimmed, voice, history });
       await drain();
     },
-    [drain, push],
+    [drain, push, sendStop],
   );
 
   // Messages sent while a reply was on its way go out as soon as it lands.
@@ -206,11 +319,20 @@ export function useRobotAssistant({
   }, [missions, post, sending]);
 
   const reset = useCallback(() => {
+    epoch.current += 1;
     stateRef.current = null;
     queue.current = [];
+    historyStart.current = 0;
     setMessages([]);
     callbacks.current.onDraft(null);
   }, []);
 
-  return { messages, sending, send, reset };
+  /** Nothing under way: no question open, nothing queued or on its way, nothing to report on. */
+  const idle = useCallback(
+    () => !stateRef.current && queue.current.length === 0 && inFlight.current === 0
+      && watchedMissions.current.size === 0 && pendingConnection.current === null,
+    [],
+  );
+
+  return { messages, sending, send, reset, idle };
 }

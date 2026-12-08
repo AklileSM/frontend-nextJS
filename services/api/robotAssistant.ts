@@ -1,4 +1,5 @@
 import { apiFetch, getJson } from './core';
+import type { AssistantPage } from '@/components/assistant/assistantPages';
 
 /** Opaque conversation state: returned with each reply and sent back unchanged with the next message. */
 export type RobotAssistantState = Record<string, unknown> & { awaiting?: string | null };
@@ -16,11 +17,14 @@ export type RobotAssistantAction = {
     | 'schedule_enabled'
     | 'schedule_updated'
     | 'schedule_deleted'
-    | 'open_tab';
+    | 'open_tab'
+    | 'open_page';
   mission_id?: string;
   schedule_id?: string;
   /** For open_tab: which robots-page tab to show. */
   tab?: RobotAssistantTab;
+  /** For open_page: which page of the app to show (components/assistant/assistantPages.ts). */
+  page?: AssistantPage;
 };
 
 /** What the conversation is building, so the page can show it filling in. */
@@ -52,6 +56,8 @@ export type RobotAssistantMessageRequest = {
   mission_id?: string;
   /** Recent turns, oldest first, so conversational replies can follow the chat. */
   history: { role: 'user' | 'assistant'; text: string }[];
+  /** The app page the chat is open on. */
+  page?: AssistantPage;
 };
 
 export type RobotAssistantMessageResponse = {

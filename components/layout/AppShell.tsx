@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
+import { AssistantProvider } from '@/components/assistant/AssistantProvider';
 import { ProtectedRoute } from './ProtectedRoute';
 import { SidebarProvider, useSidebar } from './SidebarContext';
 import { Sidebar } from './Sidebar';
@@ -12,7 +13,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ProtectedRoute>
       <SidebarProvider>
-        <Layout>{children}</Layout>
+        {/* Above the per-page transition, so the assistant and its conversation outlive page changes. */}
+        <AssistantProvider>
+          <Layout>{children}</Layout>
+        </AssistantProvider>
       </SidebarProvider>
     </ProtectedRoute>
   );

@@ -11,13 +11,13 @@ import {
   deleteRobotMission,
   forceCloseRobotMission,
   getRobotMap,
-  listProjects,
   listRobotCapturePoints,
   stopRobotMission,
 } from '@/services/apiClient';
+import { useAssistantPage, useRobotWorkspace } from '@/components/assistant/AssistantProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Tabs } from '@/components/ui/Tabs';
-import type { ApiProject, ApiRobotCapturePoint, ApiRobotMap, ApiRobotMission } from '@/types/api';
+import type { ApiRobotCapturePoint, ApiRobotMap, ApiRobotMission } from '@/types/api';
 import type { RobotAssistantDraft } from '@/services/api/robotAssistant';
 import { RobotContextBar } from './_components/RobotContextBar';
 import { ConnectControl } from './_components/ConnectControl';
@@ -26,17 +26,10 @@ import { ProgressTab } from './_components/ProgressTab';
 import { LiveMapTab } from './_components/LiveMapTab';
 import { HistoryTab } from './_components/HistoryTab';
 import { SchedulesTab } from './_components/SchedulesTab';
-import { AssistantLauncher } from './_components/AssistantLauncher';
-import { useRobotMissions } from './_hooks/useRobotMissions';
 import { useRobotTelemetry } from './_hooks/useRobotTelemetry';
-import { useRobotConnection } from './_hooks/useRobotConnection';
-import { useRobotAssistant } from './_hooks/useRobotAssistant';
-import { useSpeech } from './_hooks/useSpeech';
-import { deriveCurrentConnection } from './_lib/connection';
 import { isActiveMissionStatus, routeSummary, unavailableCaptures } from './_lib/missions';
 import type { CaptureOutput } from './_lib/missions';
-import { formatQuietFor, robotPresence } from './_lib/presence';
-import { parseUtcTimestamp } from './_lib/robotMap';
+import { formatQuietFor } from './_lib/presence';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,19 +43,21 @@ const TABS = [
   { id: 'history', label: 'History' },
 ] as const satisfies readonly { id: TabId; label: string }[];
 
-const CONNECTION_RECONCILE_MS = 5 * 60 * 1000;
-const CONNECTION_RECONCILE_POLL_MS = 2000;
-
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
 export default function RobotPage() {
-  const { robots, missions, activeMission, loading, refresh } = useRobotMissions();
-  const [projects, setProjects] = useState<ApiProject[]>([]);
-  const [projectSlug, setProjectSlug] = useState('');
-  const [robotId, setRobotId] = useState('');
-  const [tab, setTab] = useState<TabId>('route');
+  /* The project, robot, missions, connection and assistant are the app's (AssistantProvider), so
+   * the chat carries on across pages and the robot is polled once. */
+  const workspace = useRobotWorkspace();
+  const {
+    projects, projectSlug, setProjectSlug, robotId, setRobotId, robots, missions, activeMission, loading,
+    refresh, connection, connectionState, isConnected, selectedRobot, presence,
+  } = workspace;
+  /* A tab the chat asked for from another page; a draft it's building then doesn't move off it. */
+  const [initialTab] = useState(() => workspace.takePendingTab());
+  const [tab, setTab] = useState<TabId>(initialTab ?? 'route');
   const [capturePoints, setCapturePoints] = useState<ApiRobotCapturePoint[]>([]);
   /* Points placed on an older robot map: shown apart on the Route tab, never used. */
   const [retiredPoints, setRetiredPoints] = useState<ApiRobotCapturePoint[]>([]);
@@ -74,7 +69,7 @@ export default function RobotPage() {
   const [scheduleDraftHidden, setScheduleDraftHidden] = useState(false);
   const [schedulesRefreshKey, setSchedulesRefreshKey] = useState(0);
   const [highlightScheduleId, setHighlightScheduleId] = useState<string | null>(null);
-  const draftKind = useRef<RobotAssistantDraft['kind'] | null>(null);
+  const draftKind = useRef<RobotAssistantDraft['kind'] | null>(initialTab ? workspace.draft?.kind ?? null : null);
   const [captureOutputs, setCaptureOutputs] = useState<CaptureOutput[]>(['image']);
   const [continueOnFailure, setContinueOnFailure] = useState(true);
   const [starting, startCapture] = useTransition();
@@ -82,22 +77,6 @@ export default function RobotPage() {
 
   // Live position only connects while its tab is on screen, most sessions never open it.
   const telemetry = useRobotTelemetry(robotId, tab === 'live');
-
-  // One-click connect/disconnect for the robot's ROS stack (localization + navigation).
-  const connection = useRobotConnection(robotId);
-
-  useEffect(() => {
-    listProjects()
-      .then((data) => {
-        setProjects(data);
-        setProjectSlug((current) => current || data[0]?.slug || '');
-      })
-      .catch((err) => toast.error(err instanceof Error ? err.message : 'Could not load projects'));
-  }, []);
-
-  useEffect(() => {
-    setRobotId((current) => current || robots[0]?.username || '');
-  }, [robots]);
 
   const selectedProject = useMemo(
     () => projects.find((project) => project.slug === projectSlug) ?? null,
@@ -139,12 +118,6 @@ export default function RobotPage() {
     return activeMission;
   }, [activeMission, projectSlug, robotId]);
 
-  /* Recomputed whenever the mission poll refreshes `robots`, which carries last_seen_at. */
-  const selectedRobot = useMemo(
-    () => robots.find((candidate) => candidate.username === robotId) ?? null,
-    [robotId, robots],
-  );
-  const presence = useMemo(() => robotPresence(selectedRobot, Date.now()), [selectedRobot]);
   const unavailable = useMemo(() => unavailableCaptures(selectedRobot), [selectedRobot]);
 
   /* The route's capture choice follows the robot's payloads: an unplugged LiDAR drops the 3D
@@ -159,30 +132,8 @@ export default function RobotPage() {
     });
   }, [unavailable]);
 
-  /* Physical state comes from the robot heartbeat. A newer command temporarily wins so connect
-   * and disconnect feedback is immediate; the next heartbeat repairs cancellation races. */
-  const connectionState = deriveCurrentConnection(
-    connection.command,
-    selectedRobot?.connection,
-    selectedRobot?.last_seen_at,
-    presence.online,
-  );
-  const lifecycleTargetReached = connection.busy && (
-    (connection.command?.kind === 'connect' && connectionState === 'connected')
-    || (connection.command?.kind === 'disconnect' && connectionState === 'disconnected')
-  );
-  const disconnectStillRunning = connection.busy
-    && connection.command?.kind === 'disconnect'
-    && !lifecycleTargetReached;
-  const isConnected = connectionState === 'connected' && !disconnectStillRunning;
-
-  const speech = useSpeech();
-  const assistant = useRobotAssistant({
-    projectSlug,
-    robotId,
-    connected: isConnected,
-    latestCommand: connection.command,
-    missions,
+  // While this page is open, the assistant's tab changes and drafts show here.
+  useAssistantPage({
     onAction: (action) => {
       if (action.type === 'open_tab' && action.tab) setTab(action.tab);
       else if (action.type === 'robot_connecting' || action.type === 'robot_disconnecting') void connection.refresh();
@@ -214,10 +165,6 @@ export default function RobotPage() {
       setSelectedIds(draft.point_ids);
       if (draft.capture.length) setCaptureOutputs(draft.capture);
     },
-    // Requests made by voice get their reply spoken as well as written.
-    onReply: (reply, voice) => {
-      if (voice) speech.speak(reply);
-    },
   });
 
   // A schedule the chat just created glows briefly in the list.
@@ -226,29 +173,6 @@ export default function RobotPage() {
     const timer = setTimeout(() => setHighlightScheduleId(null), 6000);
     return () => clearTimeout(timer);
   }, [highlightScheduleId]);
-
-  // The command poll and presence poll are independent. While a connect may still converge
-  // locally (including after an early failure response), refresh presence quickly so a confirmed
-  // physical connection repairs the UI without waiting for the normal idle polling interval.
-  useEffect(() => {
-    const command = connection.command;
-    if (!robotId || !command || command.kind !== 'connect' || connectionState === 'connected') return;
-    const startedAt = parseUtcTimestamp(command.created_at);
-    if (startedAt === null) return;
-    const remaining = startedAt + CONNECTION_RECONCILE_MS - Date.now();
-    if (remaining <= 0) return;
-
-    void refresh({ partial: true });
-    const interval = window.setInterval(
-      () => void refresh({ partial: true }),
-      CONNECTION_RECONCILE_POLL_MS,
-    );
-    const deadline = window.setTimeout(() => window.clearInterval(interval), remaining);
-    return () => {
-      window.clearInterval(interval);
-      window.clearTimeout(deadline);
-    };
-  }, [connection.command, connectionState, refresh, robotId]);
 
   const visibleMissions = useMemo(
     () => missions.filter((mission) => (
@@ -482,22 +406,6 @@ export default function RobotPage() {
         danger={pending?.type === 'delete' || pending?.type === 'stop' || pending?.type === 'force-close'}
         onConfirm={runPending}
         onCancel={() => setPending(null)}
-      />
-
-      <AssistantLauncher
-        messages={assistant.messages}
-        sending={assistant.sending}
-        onSend={(text) => void assistant.send(text)}
-        onReset={assistant.reset}
-        disabled={!projectSlug || !robotId}
-        voice={{
-          supported: speech.supported,
-          listening: speech.listening,
-          interim: speech.interim,
-          error: speech.error,
-          onStart: () => speech.listen((text) => void assistant.send(text, { voice: true })),
-          onStop: speech.stopListening,
-        }}
       />
     </div>
   );

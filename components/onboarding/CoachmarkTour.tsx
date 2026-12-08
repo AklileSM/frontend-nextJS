@@ -33,6 +33,11 @@ type Props = {
   onClose?: () => void;
 };
 
+/** Inside the floating assistant (AssistantLauncher's data-assistant), which a tour leaves alone. */
+function inAssistant(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-assistant]') !== null;
+}
+
 const POPOVER_W = 320;
 const POPOVER_H_EST = 200;
 const GAP = 12;
@@ -194,6 +199,8 @@ export function CoachmarkTour({ id, steps, enabled = true, lockBackground = fals
   useEffect(() => {
     if (!isOpen) return;
     function onKey(e: KeyboardEvent) {
+      // Typing to the assistant (a "stop" above all) must never drive or be eaten by the tour.
+      if (inAssistant(e.target)) return;
       if (e.key === 'Escape') { e.preventDefault(); closeForView(); }
       else if (e.key === 'ArrowRight' || e.key === 'Enter') {
         if (step?.waitForClick) return;
@@ -213,6 +220,8 @@ export function CoachmarkTour({ id, steps, enabled = true, lockBackground = fals
     function block(e: MouseEvent) {
       const node = e.target as Node | null;
       if (!node) return;
+      // The assistant stays usable over a tour, so the robot can always be told to stop.
+      if (inAssistant(node)) return;
       const popoverEl = document.querySelector('[data-coachmark-popover]');
       if (popoverEl && popoverEl.contains(node)) return;
       const targetEl = step ? getTargetEl(step) : null;

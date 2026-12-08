@@ -3,7 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Mic, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react';
+import type { ApiProject, ApiRobotSummary } from '@/types/api';
 import type { AssistantMessage } from '../_hooks/useRobotAssistant';
+
+/** The project and robot the chat works with, for pages without their own pickers. */
+type Selection = {
+  projects: ApiProject[];
+  projectSlug: string;
+  onProjectChange: (slug: string) => void;
+  robots: ApiRobotSummary[];
+  robotId: string;
+  onRobotChange: (robotId: string) => void;
+};
 
 type Voice = {
   supported: boolean;
@@ -21,9 +32,14 @@ type Props = {
   onReset: () => void;
   disabled: boolean;
   voice: Voice;
+  /** Shown in the header, so it's clear which project and robot the chat acts on. */
+  selection?: Selection;
 };
 
-const EXAMPLES = ['Go to room1 and take a 360 photo', 'Create a schedule', 'What waypoints are there?', 'Stop'];
+const PICKER_CLASS =
+  'min-w-0 flex-1 truncate rounded-md border border-base-700 bg-base-950 px-2 py-1 text-[11px] text-ink-200 outline-none transition focus:border-amber-500';
+
+const EXAMPLES = ['Go to room1 and take a 360 photo', 'Create a schedule', 'What waypoints are there?', 'Open the files page', 'Stop'];
 
 const NUDGES = [
   'Hi! I can help you run the robot or answer questions.',
@@ -61,7 +77,7 @@ function snooze(): number {
  * closed it occasionally pops a short speech bubble, and shows the assistant's latest reply there
  * when one arrives in the background (for example when a waiting mission starts).
  */
-export function AssistantLauncher({ messages, sending, onSend, onReset, disabled, voice }: Props) {
+export function AssistantLauncher({ messages, sending, onSend, onReset, disabled, voice, selection }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [bubble, setBubble] = useState<string | null>(null);
@@ -73,7 +89,7 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
   const everOpened = useRef(false);
   const reduceMotion = useReducedMotion();
 
-  const unread = open ? 0 : messages.slice(seen).filter((message) => message.role === 'assistant').length;
+  const unread = open ? 0 : messages.slice(seen).filter((message) => message.role === 'assistant' && !message.note).length;
 
   useEffect(() => {
     snoozed.current = snoozedUntil();
@@ -106,7 +122,7 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
     if (messages.length < seen) setSeen(messages.length);
     if (open) return;
     const last = messages[messages.length - 1];
-    if (last?.role === 'assistant' && messages.length > seen) setBubble(last.text);
+    if (last?.role === 'assistant' && !last.note && messages.length > seen) setBubble(last.text);
   }, [messages, open, seen]);
 
   useEffect(() => {
@@ -145,13 +161,24 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    // data-assistant: guided tours leave this alone (components/onboarding/CoachmarkTour.tsx).
+    <div data-assistant className="fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
       <AnimatePresence>
         {open ? (
           <motion.section
             key="panel"
             role="dialog"
             aria-label="Assistant"
+            onKeyDown={(event) => {
+              // Escape in the chat only closes the chat: the page underneath (a viewer goes back on
+              // Escape) never sees it. The app router has React listening on `document`, the same node
+              // the viewers listen on, so only stopImmediatePropagation keeps it from them (React's
+              // listener is added at hydration, before any page's).
+              if (event.key !== 'Escape') return;
+              event.stopPropagation();
+              event.nativeEvent.stopImmediatePropagation();
+              setOpen(false);
+            }}
             initial={{ opacity: 0, y: 16, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
@@ -186,6 +213,39 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
               </button>
             </header>
 
+            {selection ? (
+              <div className="flex items-center gap-2 border-b border-base-800 px-4 py-2">
+                <label className="flex min-w-0 flex-1">
+                  <span className="sr-only">Project</span>
+                  <select
+                    value={selection.projectSlug}
+                    onChange={(event) => selection.onProjectChange(event.target.value)}
+                    title="The project the assistant works in"
+                    className={PICKER_CLASS}
+                  >
+                    <option value="">Select project</option>
+                    {selection.projects.map((project) => (
+                      <option key={project.id} value={project.slug}>{project.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex min-w-0 flex-1">
+                  <span className="sr-only">Robot</span>
+                  <select
+                    value={selection.robotId}
+                    onChange={(event) => selection.onRobotChange(event.target.value)}
+                    title="The robot the assistant controls"
+                    className={PICKER_CLASS}
+                  >
+                    <option value="">Select robot</option>
+                    {selection.robots.map((robot) => (
+                      <option key={robot.robot_id} value={robot.username}>{robot.username}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : null}
+
             <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
               {messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
@@ -205,7 +265,9 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
                   </div>
                 </div>
               ) : (
-                messages.map((message) => (
+                messages.map((message) => message.note ? (
+                  <p key={message.id} className="px-2 text-center text-[11px] text-ink-500">{message.text}</p>
+                ) : (
                   <div key={message.id} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                     <div
                       className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed ${
@@ -240,7 +302,8 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
               <button
                 type="button"
                 onClick={voice.listening ? voice.onStop : voice.onStart}
-                disabled={disabled || !voice.supported || (sending && !voice.listening)}
+                // Usable while a reply is on its way, so "stop" can be said at any time.
+                disabled={disabled || !voice.supported}
                 title={
                   !voice.supported
                     ? 'Voice input needs Chrome or Edge'

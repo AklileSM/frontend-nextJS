@@ -1,73 +1,63 @@
-import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { Logo } from './Logo';
 
 const COPYRIGHT_YEAR = 2026;
 
-const cols = [
-  {
-    heading: 'Platform',
-    links: [
-      { href: '#model', label: 'Data model' },
-      { href: '#viewers', label: 'Viewers' },
-      { href: '#reports', label: 'Report loop' },
-      { href: '#compare', label: 'Compare' },
-    ],
-  },
-  {
-    heading: 'Account',
-    links: [
-      { href: '/login', label: 'Sign in' },
-      { href: '/register', label: 'Get started' },
-    ],
-  },
-  {
-    heading: 'About',
-    links: [
-      { href: '#access', label: 'Roles & access' },
-    ],
-  },
+const links = [
+  { href: '/demo', label: 'Demo' },
+  { href: '/login', label: 'Sign in' },
+  { href: '/register', label: 'Get started' },
 ];
 
 export function Footer() {
   return (
-    <footer className="border-t border-base-800 bg-base-950">
-      <div className="mx-auto grid max-w-[1480px] gap-14 px-8 py-16 sm:px-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)] lg:px-24 xl:px-32">
-        <div>
-          <Logo />
-          <p className="mt-4 max-w-[44ch] text-[14px] leading-[1.7] text-ink-300">
-            Field documentation for indoor construction projects. Photos, panoramas, point
-            clouds, videos, and field reports organised by room and date.
-          </p>
-        </div>
-
-        <div className="grid gap-10 sm:grid-cols-3">
-          {cols.map((c) => (
-            <div key={c.heading}>
-              <h4 className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-400">
-                {c.heading}
-              </h4>
-              <ul className="mt-4 space-y-3">
-                {c.links.map((l) => (
-                  <li key={l.label}>
-                    <Link
-                      href={l.href}
-                      className="text-[14px] text-ink-200 transition-colors hover:text-white"
-                    >
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+    <footer className="px-6 sm:px-10">
+      <div className="mx-auto max-w-[1240px] py-32 lg:py-40">
+        <h2 className="max-w-[640px] font-display text-[36px] font-semibold leading-[1.08] text-white sm:text-[48px]">
+          Bring your next site walk into SiteScope
+        </h2>
+        <p className="mt-5 max-w-[520px] text-[17px] leading-[1.65] text-ink-300">
+          Create an account to set up your first project, or watch the walkthrough first.
+        </p>
+        <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <a
+            href="/register"
+            className="group inline-flex items-center gap-2 rounded-md bg-amber-500 px-5 py-3 text-[15px] font-semibold text-base-950 transition-colors hover:bg-amber-400"
+          >
+            Get started
+            <ArrowRight
+              size={16}
+              strokeWidth={2.2}
+              className="transition-transform duration-200 group-hover:translate-x-0.5"
+            />
+          </a>
+          <a
+            href="/demo"
+            className="text-[15px] font-medium text-white transition-colors hover:text-amber-400"
+          >
+            Watch the demo
+          </a>
         </div>
       </div>
 
-      <div className="border-t border-base-800">
-        <div className="mx-auto flex max-w-[1480px] flex-col items-start justify-between gap-2 px-8 py-6 text-[13px] text-ink-400 sm:flex-row sm:items-center sm:px-12 lg:px-24 xl:px-32">
-          <span>© {COPYRIGHT_YEAR} SiteScope</span>
-          <span>Built for the field.</span>
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-6 pb-12 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+          <Logo />
+          <p className="text-[14px] text-ink-300">
+            © {COPYRIGHT_YEAR} S.M.A.R.T. Construction Research Group, NYU Abu Dhabi
+          </p>
         </div>
+        <nav className="flex gap-6">
+          {links.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              className="text-[14px] text-ink-300 transition-colors hover:text-white"
+            >
+              {l.label}
+            </a>
+          ))}
+        </nav>
       </div>
     </footer>
   );
