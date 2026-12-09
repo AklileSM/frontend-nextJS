@@ -30,6 +30,8 @@ type Options = {
   robotId: string;
   /** The app page the chat is open on, so the assistant knows where "here" is. */
   page?: AssistantPage;
+  /** What that page shows when a message is sent: the room or day on screen. */
+  getView?: () => { room?: string; date?: string };
   connected: boolean;
   /** The robot's latest connect/disconnect command, to tell when one the assistant asked for fails. */
   latestCommand: ApiRobotCommand | null;
@@ -66,7 +68,7 @@ function browserTimezone(): string {
 }
 
 /** Replies that only change what's on screen. One overtaken by a stop is dropped, never followed. */
-const NAVIGATION_ACTIONS = new Set<RobotAssistantAction['type']>(['open_tab', 'open_page']);
+const NAVIGATION_ACTIONS = new Set<RobotAssistantAction['type']>(['open_tab', 'open_page', 'open_file']);
 
 /**
  * Holds the assistant conversation for the whole app (components/assistant/AssistantProvider).
@@ -79,6 +81,7 @@ export function useRobotAssistant({
   projectName,
   robotId,
   page,
+  getView,
   connected,
   latestCommand,
   missions,
@@ -87,6 +90,8 @@ export function useRobotAssistant({
   onReply,
 }: Options) {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const viewRef = useRef(getView);
+  viewRef.current = getView;
   const [sending, setSending] = useState(false);
   /* One request at a time; anything sent meanwhile waits its turn instead of being dropped. A stop
    * is the exception: it goes out at once, so up to two requests can be on their way. */
@@ -186,6 +191,8 @@ export function useRobotAssistant({
             .slice(-8)
             .map(({ role, text }) => ({ role, text })),
           page,
+          view_room: viewRef.current?.().room,
+          view_date: viewRef.current?.().date,
         });
         if (sentIn !== epoch.current) {
           // Overtaken by a new chat or another project: nothing of it belongs in the new one.

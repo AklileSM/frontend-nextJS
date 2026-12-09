@@ -33,6 +33,10 @@ function projectKey(projectSlug: string) {
   return `a6.viewerContext.${projectSlug}`;
 }
 
+/** Fired when another file is handed to the viewers, so one already open shows it (the router
+ * doesn't remount a page it's already on). */
+export const VIEWER_CONTEXT_EVENT = 'a6:viewer-context';
+
 export function setViewerContext(ctx: ViewerContext): void {
   try {
     localStorage.setItem(projectKey(ctx.projectSlug), JSON.stringify(ctx));
@@ -41,6 +45,7 @@ export function setViewerContext(ctx: ViewerContext): void {
   } catch {
     /* ignore */
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(VIEWER_CONTEXT_EVENT));
 }
 
 function pushRecentFile(ctx: ViewerContext): void {

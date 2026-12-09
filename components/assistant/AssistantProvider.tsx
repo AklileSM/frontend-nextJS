@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { getExplorerDatesSummaryForProject, listProjects } from '@/services/apiClient';
+import { getExplorerByRoom, getExplorerDatesSummaryForProject, listProjects } from '@/services/apiClient';
+import { setViewerContext, viewerHrefFor } from '@/components/explorer/viewerContext';
 import { useSelectedDate } from '@/context/SelectedDateContext';
 import type { ApiProject, ApiRobotMission, ApiRobotSummary } from '@/types/api';
 import type { RobotAssistantAction, RobotAssistantDraft, RobotAssistantTab } from '@/services/api/robotAssistant';
@@ -180,13 +181,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   }, [connection.command, connectionState, refresh, robotId]);
 
   // The Files page shows one day and is blank without one, so open it the way the sidebar
-  // calendar does: on the day picked there if this project has captures that day, otherwise on
-  // the project's latest captured day.
+  // calendar does: on the day the user named (the backend checked it has captures), else on the
+  // day picked there if this project has captures that day, otherwise on its latest captured day.
   const { getDateForScope, setDateForScope } = useSelectedDate();
-  const openFiles = async () => {
+  const openFiles = async (asked?: string) => {
     const slug = projectSlug;
-    let date: string | null = null;
-    if (selectedProject) {
+    let date: string | null = asked ?? null;
+    if (!date && selectedProject) {
       try {
         const summary = await getExplorerDatesSummaryForProject(selectedProject.id);
         const days = Object.entries(summary.dates)
@@ -204,6 +205,45 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     if (href) router.push(href);
   };
 
+  // A file the backend picked ("open the first image"): found in its room's listing, then shown
+  // in its viewer the way the explorers and search open one.
+  const openFile = async (action: RobotAssistantAction) => {
+    const { file_id: fileId, room, date } = action;
+    if (!fileId || !room || !date || !selectedProject) return;
+    try {
+      const listing = await getExplorerByRoom(room, selectedProject.id);
+      const group = listing.dates[date];
+      const file = group
+        ? [...group.images, ...group.videos, ...group.pointclouds, ...group.pdfs].find((f) => f.id === fileId)
+        : undefined;
+      if (!file) throw new Error('not listed');
+      setViewerContext({ file, roomSlug: room, projectSlug, date, origin: 'room' });
+      router.push(viewerHrefFor(file));
+    } catch {
+      toast.error("That file couldn't be opened.");
+    }
+  };
+
+  // What the page on screen shows, sent with each message so "open the first image" knows which.
+  const getView = () => {
+    if (page === 'room_explorer') {
+      let room = searchParams.get('room') ?? '';
+      if (!room && projectSlug) {
+        try {
+          room = localStorage.getItem(`sitescope.lastRoom.${projectSlug}`) ?? '';
+        } catch {
+          room = '';
+        }
+      }
+      return room && room.length <= 100 ? { room } : {};
+    }
+    if (page === 'files') {
+      const date = searchParams.get('date') ?? '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) ? { date } : {};
+    }
+    return {};
+  };
+
   const pageHandlers = useRef<AssistantPageHandlers | null>(null);
   const [draft, setDraft] = useState<RobotAssistantDraft | null>(null);
   const draftRef = useRef<RobotAssistantDraft | null>(null);
@@ -214,14 +254,19 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     projectName: selectedProject?.name,
     robotId,
     page,
+    getView,
     connected: isConnected,
     latestCommand: connection.command,
     missions,
     onAction: (action) => {
       // Pages are opened from here, whichever page the chat is on.
+      if (action.type === 'open_file') {
+        void openFile(action);
+        return;
+      }
       if (action.type === 'open_page') {
         if (action.page === 'files') {
-          void openFiles();
+          void openFiles(action.date);
           return;
         }
         const href = action.page ? pageHref(action.page, projectSlug, { room: action.room }) : null;

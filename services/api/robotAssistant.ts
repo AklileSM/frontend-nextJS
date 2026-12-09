@@ -18,7 +18,8 @@ export type RobotAssistantAction = {
     | 'schedule_updated'
     | 'schedule_deleted'
     | 'open_tab'
-    | 'open_page';
+    | 'open_page'
+    | 'open_file';
   mission_id?: string;
   schedule_id?: string;
   /** For open_tab: which robots-page tab to show. */
@@ -27,6 +28,11 @@ export type RobotAssistantAction = {
   page?: AssistantPage;
   /** For open_page on the Room explorer: the room's slug, to open it at that room. */
   room?: string;
+  /** For open_page on the Files page: the day to show (YYYY-MM-DD), which the backend checked has files.
+   * For open_file: the file's capture day, with `room` its room's slug. */
+  date?: string;
+  /** For open_file: the file to show in its viewer. */
+  file_id?: string;
 };
 
 /** What the conversation is building, so the page can show it filling in. */
@@ -60,6 +66,9 @@ export type RobotAssistantMessageRequest = {
   history: { role: 'user' | 'assistant'; text: string }[];
   /** The app page the chat is open on. */
   page?: AssistantPage;
+  /** What that page shows, so "open the first image" knows which: the Room explorer's room slug, the Files page's day. */
+  view_room?: string;
+  view_date?: string;
 };
 
 export type RobotAssistantMessageResponse = {
