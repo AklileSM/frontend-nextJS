@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { writePayloadSection, type PdfPayloadSection } from '@/lib/payloadReport';
 
 const PAGE = { w: 210, h: 297, margin: 18, footer: 11 };
 const CONTENT_W = PAGE.w - PAGE.margin * 2;
@@ -55,6 +56,8 @@ export type FieldObservationPdfInput = {
     includeAnnotations: boolean;
     annotationsHeading?: string;
     annotations: PdfAnnotation[];
+    /** The robot payload's readings for this record; omitted for manual uploads. */
+    payloadData?: PdfPayloadSection | null;
   };
   flags: FieldObservationFlags;
   /** PNG data URLs from canvas */
@@ -357,6 +360,10 @@ export function buildFieldObservationPdf(input: FieldObservationPdfInput): jsPDF
         state.y += 2;
       }
     }
+  }
+
+  if (input.sections.payloadData) {
+    writePayloadSection({ writeSectionHeading, writeParagraph, metaRow }, String(sectionNo++), input.sections.payloadData);
   }
 
   writeSectionHeading(String(sectionNo++), 'CLASSIFICATION SUMMARY');

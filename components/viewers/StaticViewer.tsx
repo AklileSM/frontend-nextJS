@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Maximize2 } from 'lucide-react';
+import { Download, Maximize2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   analyzeImage,
@@ -23,7 +23,10 @@ import { CoachmarkTour, type CoachmarkStep } from '@/components/onboarding/Coach
 import type { ApiAnnotation } from '@/types/api';
 import { useViewerContext } from './useViewerContext';
 import { backHrefFor } from '@/components/explorer/viewerContext';
+import { opensInViewer } from '@/lib/shapes';
 import { AnnotationPins } from './static/AnnotationPins';
+import { Video360Player } from './Video360Player';
+import { VideoElementTimeline } from './WalkthroughTimeline';
 import { AnnotationFormModal } from './static/AnnotationFormModal';
 import { AnnotationDetailsModal } from './static/AnnotationDetailsModal';
 import type { AnnotationFormState } from './static/types';
@@ -350,7 +353,35 @@ export function StaticViewer() {
         </div>
 
         <div className="relative overflow-auto rounded-md border border-base-800 bg-black/20 p-3">
-          {ctx.file.type === 'video' ? (
+          {!opensInViewer(ctx.file.type) ? (
+            // Reached from search, uploads or a bookmark: audio, measurement files and
+            // Download only files have no viewer here (flexible payload data).
+            <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 p-6 text-center">
+              {ctx.file.type === 'audio' ? (
+                <audio controls src={ctx.file.full_src || ctx.file.src} className="w-full max-w-lg">
+                  <track kind="captions" />
+                </audio>
+              ) : (
+                <p className="max-w-md text-[13px] text-ink-300">
+                  SiteScope keeps this file but has no viewer for it. Download it to open it.
+                </p>
+              )}
+              <a
+                href={ctx.file.full_src || ctx.file.src}
+                download={ctx.file.file_name}
+                className="inline-flex items-center gap-1.5 rounded-md border border-base-700 px-3.5 py-1.5 text-[13px] font-medium text-ink-100 transition hover:border-ink-400 hover:text-white"
+              >
+                <Download size={14} /> Download {ctx.file.file_name}
+              </a>
+            </div>
+          ) : ctx.file.type === 'video360' ? (
+            <Video360Player
+              src={ctx.file.full_src || ctx.file.src}
+              fileName={ctx.file.file_name}
+              stops={ctx.file.payload?.walkthrough?.stops}
+            />
+          ) : ctx.file.type === 'video' ? (
+            <>
             <div className="relative">
               <video
                 ref={videoRef}
@@ -367,6 +398,10 @@ export function StaticViewer() {
                 <Maximize2 size={14} />
               </button>
             </div>
+            {ctx.file.payload?.walkthrough?.stops?.length ? (
+              <VideoElementTimeline videoRef={videoRef} stops={ctx.file.payload.walkthrough.stops} />
+            ) : null}
+            </>
           ) : (
             <>
               <div className="pointer-events-none absolute bottom-4 right-4 z-10 flex flex-col items-stretch gap-1 rounded-md border border-base-700 bg-base-950/90 p-1 shadow-lg backdrop-blur-sm">
@@ -504,7 +539,7 @@ export function StaticViewer() {
       <CoachmarkTour
         id="static-annotations"
         steps={tourSteps}
-        enabled={ctx.file.type !== 'video'}
+        enabled={ctx.file.type !== 'video' && ctx.file.type !== 'video360'}
       />
     </div>
   );

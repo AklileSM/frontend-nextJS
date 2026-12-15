@@ -37,7 +37,14 @@ export type RobotAssistantAction = {
 
 /** What the conversation is building, so the page can show it filling in. */
 export type RobotAssistantDraft =
-  | { kind: 'route'; point_ids: string[]; capture: Array<'image' | 'pointcloud'>; focus: string | null }
+  | {
+      kind: 'route';
+      point_ids: string[];
+      capture: Array<'image' | 'pointcloud'>;
+      /** Payloads beyond the camera and LiDAR, with settings so far (flexible payload data). */
+      payloads?: Array<{ id: string; outputs: string[]; settings: Record<string, string | number | boolean> }>;
+      focus: string | null;
+    }
   | {
       kind: 'schedule';
       name: string;
@@ -45,6 +52,7 @@ export type RobotAssistantDraft =
       time: string | null;
       weekdays: number[];
       capture: Array<'image' | 'pointcloud'>;
+      payloads?: Array<{ id: string; outputs: string[]; settings: Record<string, string | number | boolean> }>;
       /** The field being asked about right now. */
       focus: string | null;
     };

@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Image, Video, FileText, Box, Clock } from 'lucide-react';
 import { getRecentFiles, setViewerContext, type RecentEntry } from '@/components/explorer/viewerContext';
 
-const TYPE_ICON: Record<RecentEntry['fileType'], ComponentType<{ size?: number; className?: string }>> = {
+const TYPE_ICON: Record<string, ComponentType<{ size?: number; className?: string }>> = {
   image: Image,
+  image360: Image,
   video: Video,
+  video360: Video,
   pdf: FileText,
   pointcloud: Box,
 };

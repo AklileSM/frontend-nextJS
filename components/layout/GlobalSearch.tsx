@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Box, FileText, Image as ImageIcon, Search, Video } from 'lucide-react';
+import { AudioLines, Box, FileQuestion, FileText, Image as ImageIcon, Search, Video } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -29,7 +29,9 @@ function viewerHrefForType(type: string): string {
 
 function TypeIcon({ type }: { type: string }) {
   const size = 14;
-  if (type === 'video') return <Video size={size} className="text-steel-400" />;
+  if (type === 'other' || type === 'measurements') return <FileQuestion size={size} className="text-ink-400" />;
+  if (type === 'audio') return <AudioLines size={size} className="text-emerald-300" />;
+  if (type === 'video' || type === 'video360') return <Video size={size} className="text-steel-400" />;
   if (type === 'pointcloud') return <Box size={size} className="text-violet-300" />;
   if (type === 'pdf') return <FileText size={size} className="text-ink-200" />;
   return <ImageIcon size={size} className="text-amber-500" />;

@@ -31,7 +31,10 @@ export type Job = {
   duplicateInfo?: { roomName: string | null; captureDate: string | null; displayName: string | null };
 };
 
-export function detectMediaType(file: File): ApiMediaFile['type'] {
+/** Human uploads keep the original four types; other shapes come from robots. */
+export type UploadMediaType = 'image' | 'video' | 'pointcloud' | 'pdf';
+
+export function detectMediaType(file: File): UploadMediaType {
   const name = file.name.toLowerCase();
   if (/\.(jpe?g|png|webp)$/.test(name)) return 'image';
   if (/\.(mp4|webm|mov)$/.test(name)) return 'video';
@@ -48,7 +51,7 @@ export function makeThumbUrl(file: File): string | null {
 }
 
 const TYPE_META: Record<
-  ApiMediaFile['type'],
+  UploadMediaType,
   { gradient: string; tint: string; Icon: typeof ImageIcon; label: string }
 > = {
   image:      { gradient: 'from-amber-500/20 via-amber-500/5 to-base-900',   tint: 'text-amber-500',  Icon: ImageIcon, label: 'IMG' },

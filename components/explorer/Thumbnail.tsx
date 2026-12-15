@@ -2,7 +2,7 @@
 
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { Check, FileText, Image as ImageIcon, Box, Video } from 'lucide-react';
+import { Check, Download } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { toast } from 'sonner';
@@ -10,6 +10,7 @@ import { setViewerContext, viewerHrefFor } from './viewerContext';
 import { AssetDetailsModal } from './AssetDetailsModal';
 import { MoreMenu } from '@/components/ui/MoreMenu';
 import type { ApiMediaFile } from '@/types/api';
+import { formatFileSize, opensInViewer, payloadLabel, visualForType } from '@/lib/shapes';
 
 type Props = {
   file: ApiMediaFile;
@@ -29,16 +30,6 @@ type Props = {
   onToggleSelect?: (file: ApiMediaFile, opts: { range: boolean }) => void;
 };
 
-const TYPE_META: Record<
-  ApiMediaFile['type'],
-  { label: string; gradient: string; tint: string; Icon: typeof ImageIcon }
-> = {
-  image:      { label: 'IMG', gradient: 'from-amber-500/20 via-amber-500/5 to-base-900',   tint: 'text-amber-500',  Icon: ImageIcon },
-  video:      { label: 'VID', gradient: 'from-steel-500/25 via-steel-500/5 to-base-900',   tint: 'text-steel-400',  Icon: Video     },
-  pointcloud: { label: 'PCD', gradient: 'from-violet-500/25 via-violet-500/5 to-base-900', tint: 'text-violet-300', Icon: Box       },
-  pdf:        { label: 'PDF', gradient: 'from-base-700/60 via-base-800 to-base-900',        tint: 'text-ink-200',    Icon: FileText  },
-};
-
 export function Thumbnail({
   file,
   roomSlug,
@@ -53,17 +44,31 @@ export function Thumbnail({
   onToggleSelect,
 }: Props) {
   const router = useRouter();
-  const meta = TYPE_META[file.type];
+  const meta = visualForType(file.type);
   const [thumbFailed, setThumbFailed] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const conversionStatus = file.conversion_status ?? null;
   const isPointcloud = file.type === 'pointcloud';
   const isPointcloudReady = !isPointcloud || conversionStatus === 'ready';
+  // Images and PDFs always try their src; other shapes only when the server
+  // made a thumbnail (video first frame, audio waveform), i.e. src != full_src.
+  const hasServerThumbnail = !!file.src && !!file.full_src && file.src !== file.full_src;
   const showThumbnail =
-    !thumbFailed && (file.type === 'image' || file.type === 'video' || file.type === 'pdf') && !!file.src;
+    !thumbFailed &&
+    !!file.src &&
+    (file.type === 'image' || file.type === 'image360' || file.type === 'video' || file.type === 'pdf' || hasServerThumbnail);
+  const viewable = opensInViewer(file.type);
+  const sizeLabel = formatFileSize(file.file_size);
+  const sourceLabel = payloadLabel(file);
 
   const open = () => {
+    if (!viewable) {
+      // Download only / audio / measurement files: their details hold the
+      // download link (and the audio player) until dedicated viewers exist.
+      setDetailsOpen(true);
+      return;
+    }
     if (isPointcloud && !isPointcloudReady) {
       if (conversionStatus === 'failed') {
         toast.error(file.conversion_error || 'Point cloud conversion failed. Retry upload or conversion.');
@@ -104,6 +109,10 @@ export function Thumbnail({
 
   const menuItems = [
     { label: 'Details', onClick: () => setDetailsOpen(true) },
+    ...(file.capture_id ? [{ label: 'Open the robot stop', onClick: () => router.push(`/app/captures/${file.capture_id}`) }] : []),
+    ...(!viewable && file.full_src
+      ? [{ label: 'Download', onClick: () => downloadFile(file.full_src as string, file.file_name) }]
+      : []),
     ...(canDelete ? [{ label: 'Delete', danger: true, onClick: () => onDelete(file) }] : []),
   ];
 
@@ -178,8 +187,15 @@ export function Thumbnail({
           </span>
         )}
 
+        {/* Download-only marker */}
+        {!viewable && (
+          <span className="pointer-events-none absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-sm border border-dashed border-base-600 bg-base-950/80 px-1.5 py-0.5 font-mono text-[9px] tracking-widest text-ink-300">
+            <Download size={9} /> {file.type === 'other' || file.type === 'measurements' ? 'DOWNLOAD' : meta.label}
+          </span>
+        )}
+
         {/* Type badge, only when showing a real thumbnail */}
-        {showThumbnail && (
+        {showThumbnail && viewable && (
           <span className="absolute right-1.5 top-1.5 rounded-sm bg-base-950/80 px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-widest text-ink-200">
             {meta.label}
           </span>
@@ -203,7 +219,13 @@ export function Thumbnail({
               </p>
               <p className="mt-0.5 font-mono text-[10px] text-ink-400">
                 {format(parseISO(file.capture_date), 'MMM d, yyyy')}
+                {!viewable && sizeLabel ? ` · ${sizeLabel}` : ''}
               </p>
+              {sourceLabel && (
+                <p className="mt-0.5 truncate font-mono text-[10px] text-ink-500" title={`Captured by ${sourceLabel}`}>
+                  {sourceLabel}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -220,4 +242,14 @@ export function Thumbnail({
       <AssetDetailsModal file={file} open={detailsOpen} onClose={() => setDetailsOpen(false)} />
     </>
   );
+}
+
+/** Save a file through a same-origin link (the /api proxy serves the bytes). */
+function downloadFile(href: string, name: string): void {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }

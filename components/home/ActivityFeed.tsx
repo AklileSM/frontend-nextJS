@@ -1,7 +1,7 @@
 'use client';
 
 import { formatDistanceToNow, parseISO } from 'date-fns';
-import { Box, FileText, Film, FilePlus2, Image as ImageIcon, MapPin, UserMinus, UserPlus } from 'lucide-react';
+import { Box, Cpu, FileText, Film, FilePlus2, Image as ImageIcon, MapPin, UserMinus, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { getProjectActivity } from '@/services/apiClient';
@@ -101,6 +101,15 @@ function renderActivity(row: ApiProjectActivityEntry): Rendering {
         verb: 'added member',
         target: readStr(m, 'added_username') ?? '',
         context: readStr(m, 'role'),
+      };
+    case 'robot.payload_save':
+    case 'robot.payload_remove':
+      return {
+        Icon: Cpu,
+        tint: row.action === 'robot.payload_save' ? 'text-emerald-400' : 'text-red-400',
+        verb: row.action === 'robot.payload_save' ? 'set up the payload' : 'removed the payload',
+        target: readStr(m, 'payload_name') ?? '',
+        context: readStr(m, 'robot'),
       };
     case 'member.remove':
       return {

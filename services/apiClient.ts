@@ -24,3 +24,5 @@ export * from './api/annotations';
 export * from './api/reports';
 export * from './api/feedback';
 export * from './api/robots';
+export * from './api/payloadSetup';
+export * from './api/captures';

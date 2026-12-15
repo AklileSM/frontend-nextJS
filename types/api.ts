@@ -60,6 +60,78 @@ export interface ApiRobotSummary {
   last_seen_at: string | null;
   /** What the robot can capture right now: supported by SiteScope and its payload detected. */
   capture_capabilities?: ApiRobotCaptureCapability[];
+  /** The robot's payload catalogue, from its drivers' manifests (flexible payload data). */
+  payloads?: ApiRobotPayload[];
+}
+
+export interface ApiRobotPayloadSetting {
+  key: string;
+  label: string;
+  type: 'enum' | 'number' | 'integer' | 'boolean' | 'string';
+  help?: string | null;
+  unit?: string | null;
+  options?: Array<{ value: string; label: string }> | null;
+  min?: number | null;
+  max?: number | null;
+  step?: number | null;
+  max_length?: number | null;
+  /** Outputs the setting applies to; empty = all. */
+  outputs: string[];
+  default?: unknown;
+  has_default: boolean;
+}
+
+export interface ApiRobotPayloadOutput {
+  id: string;
+  shape: string;
+  label: string;
+  has_viewer: boolean;
+  declared_shape?: string | null;
+}
+
+export interface ApiRobotPayload {
+  id: string;
+  kind: string;
+  name: string;
+  connected: boolean;
+  detail: string | null;
+  reported: boolean;
+  status: 'available' | 'download_only' | 'unavailable';
+  available: boolean;
+  reason: string | null;
+  download_only_note: string | null;
+  outputs: ApiRobotPayloadOutput[];
+  settings: ApiRobotPayloadSetting[];
+  required_settings: string[];
+  mount?: ApiPayloadMount | null;
+  /** When SiteScope first saw this payload on the robot (null before the robot reports any). */
+  first_seen_at?: string | null;
+  /** Added to the robot within the last week (not what the robot had at its first report). */
+  is_new?: boolean;
+  /** Added with the "Add payload" form, so it can be changed and removed there. */
+  added_from_website?: boolean;
+}
+
+export type ApiPayloadSetupAction = 'scan' | 'listen' | 'test' | 'save' | 'remove';
+
+export interface ApiPayloadSetupAccess {
+  allowed: boolean;
+  ready: boolean;
+  reason: string | null;
+}
+
+/** One step of the "Add payload" form, done by the robot. `result` depends on the action. */
+export interface ApiPayloadSetupStep {
+  id: string;
+  action: ApiPayloadSetupAction;
+  status: string;
+  detail: string | null;
+  result: Record<string, unknown> | null;
+}
+
+export interface ApiPayloadSchedules {
+  names: string[];
+  hidden: number;
 }
 
 export interface ApiRobotCaptureCapability {
@@ -112,6 +184,8 @@ export interface ApiRobotMissionStep {
   navigation_goal_id: string | null;
   navigation_result: string | null;
   uploaded_file_id: string | null;
+  /** The stop's capture record (all files and measurements taken there). */
+  capture_id?: string | null;
   started_at: string | null;
   completed_at: string | null;
 }
@@ -327,7 +401,56 @@ export interface ApiRoom {
   floor_plan_coordinates: FloorPlanCoordinates | null;
 }
 
-export type MediaType = 'image' | 'video' | 'pointcloud' | 'pdf';
+/** A file's *shape* (backend app/services/shapes.py). The first four are the
+ *  original types; the rest come from flexible payload data. Old or future
+ *  servers may send a value not listed here, which the explorer treats as
+ *  "other" (Download only), hence the open `string` arm. */
+export type KnownMediaType =
+  | 'image'
+  | 'image360'
+  | 'video'
+  | 'video360'
+  | 'pointcloud'
+  | 'pdf'
+  | 'audio'
+  | 'measurements'
+  | 'other';
+export type MediaType = KnownMediaType | (string & {});
+
+/** Which payload produced a file (robot uploads only). */
+export interface ApiPayloadSummary {
+  id?: string;
+  kind?: string;
+  name?: string;
+  model?: string;
+  serial?: string;
+  requested_media_type?: string;
+  /** Where the payload points relative to the 360 camera (for overlays on the stop page). */
+  mount?: ApiPayloadMount | null;
+  settings?: Record<string, string | number | boolean>;
+  /** A walkthrough video's stops (backend/app/services/walkthrough.py). */
+  walkthrough?: ApiWalkthrough | null;
+}
+
+export interface ApiWalkthroughStop {
+  /** Seconds from the start of the video. */
+  t: number;
+  label: string;
+  capture_id?: string;
+  step_index?: number;
+}
+
+export interface ApiWalkthrough {
+  mission_id?: string;
+  stops: ApiWalkthroughStop[];
+}
+
+export interface ApiPayloadMount {
+  yaw_deg: number;
+  pitch_deg: number;
+  hfov_deg: number;
+  vfov_deg: number;
+}
 
 export interface ApiMediaFile {
   id: string;
@@ -339,6 +462,10 @@ export interface ApiMediaFile {
   uploaded_by_user_id?: string | null;
   conversion_status?: string | null;
   conversion_error?: string | null;
+  capture_id?: string | null;
+  payload?: ApiPayloadSummary | null;
+  file_size?: number | null;
+  content_type?: string | null;
 }
 
 export interface ApiFileAssetDetails {
@@ -359,6 +486,20 @@ export interface ApiFileAssetDetails {
   created_at: string;
   metadata: Record<string, unknown>;
   can_delete: boolean;
+  payload?: (ApiPayloadSummary & Record<string, unknown>) | null;
+  capture?: ApiCaptureSummary | null;
+}
+
+/** The robot stop a file belongs to, as shown in the file's details. */
+export interface ApiCaptureSummary {
+  id: string;
+  waypoint_name: string | null;
+  waypoint_key: string | null;
+  captured_at: string;
+  mission_id: string | null;
+  step_index: number | null;
+  robot_username: string | null;
+  measurement_count: number;
 }
 
 export interface ApiQualityExportEstimate {
@@ -378,6 +519,12 @@ export interface ApiRoomMediaGroup {
   videos: ApiMediaFile[];
   pointclouds: ApiMediaFile[];
   pdfs: ApiMediaFile[];
+  /** Groups beyond the original four ("audio", "measurements", "other" =
+   *  Download only, ...). Only non-empty groups are present. Older servers
+   *  omit it. */
+  extra?: Record<string, ApiMediaFile[]>;
+  /** Measurements taken at robot stops in this room (and date). */
+  measurement_count?: number;
 }
 
 export interface ExplorerByDateResponse {
@@ -396,6 +543,7 @@ export interface DateMediaCounts {
   videos: number;
   pointclouds: number;
   pdfs: number;
+  extra?: Record<string, number>;
 }
 
 export interface ExplorerDatesSummaryResponse {
@@ -520,3 +668,126 @@ export interface ApiAnnotation {
 }
 
 export type AnnotationFlag = 'safety' | 'quality' | 'delayed';
+
+// ---------------------------------------------------------------------------
+// Flexible payload data: shapes, capture records, measurements
+// ---------------------------------------------------------------------------
+
+export interface ApiShape {
+  key: string;
+  label: string;
+  group: string;
+  viewer: string | null;
+  has_viewer: boolean;
+  canonical_extension: string;
+  bucket: string;
+}
+
+export interface ApiShapeGroup {
+  key: string;
+  label: string;
+  always_show: boolean;
+  download_only: boolean;
+}
+
+export interface ApiShapeRegistry {
+  shapes: ApiShape[];
+  groups: ApiShapeGroup[];
+}
+
+export interface ApiMeasurement {
+  id: string;
+  capture_id: string | null;
+  waypoint_key: string | null;
+  waypoint_name: string | null;
+  name: string;
+  value: number;
+  unit: string | null;
+  payload_id: string | null;
+  payload_kind: string | null;
+  captured_at: string;
+  image_x: number | null;
+  image_y: number | null;
+  file_id: string | null;
+}
+
+export interface ApiCapture {
+  id: string;
+  project_id: string;
+  project_slug: string | null;
+  room_id: string | null;
+  room_name: string | null;
+  room_slug: string | null;
+  waypoint_key: string | null;
+  waypoint_name: string | null;
+  capture_point_id: string | null;
+  mission_id: string | null;
+  step_index: number | null;
+  robot_username: string | null;
+  source: string;
+  captured_at: string;
+  capture_date: string;
+  pose: Record<string, number | string> | null;
+  map_version: string | null;
+  payloads: Array<Record<string, unknown>>;
+  files: ApiMediaFile[];
+  measurements: ApiMeasurement[];
+}
+
+export interface ApiMeasurementNameSummary {
+  name: string;
+  unit: string | null;
+  count: number;
+  last_value: number | null;
+  last_at: string | null;
+}
+
+export interface ApiMeasuredWaypoint {
+  waypoint_key: string;
+  waypoint_name: string | null;
+  room_name: string | null;
+  last_at: string | null;
+  names: ApiMeasurementNameSummary[];
+}
+
+export interface ApiMeasurementThreshold {
+  name: string;
+  min_value: number | null;
+  max_value: number | null;
+}
+
+export interface ApiMeasurementPoint {
+  id: string;
+  captured_at: string;
+  value: number;
+  unit: string | null;
+  capture_id: string | null;
+  file_id: string | null;
+  payload_id: string | null;
+  mission_id: string | null;
+}
+
+export interface ApiMeasurementSeries {
+  waypoint_key: string;
+  waypoint_name: string | null;
+  name: string | null;
+  names: ApiMeasurementNameSummary[];
+  points: ApiMeasurementPoint[];
+  threshold: ApiMeasurementThreshold | null;
+  can_edit_threshold: boolean;
+}
+
+export interface ApiWaypointVisit {
+  capture_id: string;
+  waypoint_name: string | null;
+  captured_at: string;
+  capture_date: string;
+  mission_id: string | null;
+  step_index: number | null;
+  room_name: string | null;
+  robot_username: string | null;
+  file_count: number;
+  measurement_count: number;
+  thumbnail: string | null;
+  payload_names: string[];
+}

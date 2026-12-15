@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Loader2 } from 'lucide-react';
 import { MediaTabs, type MediaTab } from '@/components/explorer/MediaTabs';
 import { getExplorerByDateForProject } from '@/services/apiClient';
+import { filesInGroup } from '@/lib/shapes';
 import type { ApiMediaFile, ApiRoomMediaGroup } from '@/types/api';
 import { PickerThumbnail } from './PickerThumbnail';
 import { isPCDUrl } from './helpers';
@@ -61,7 +62,7 @@ export function PanelFileExplorer({
   }, [roomsForDate]);
 
   const displayedFiles = useMemo((): ApiMediaFile[] =>
-    roomSlugs.flatMap((slug) => roomsForDate[slug]?.[activeTab] ?? []),
+    roomSlugs.flatMap((slug) => (roomsForDate[slug] ? filesInGroup(roomsForDate[slug], activeTab) : [])),
   [roomsForDate, roomSlugs, activeTab]);
 
   return (
@@ -111,7 +112,7 @@ export function PanelFileExplorer({
               const isDisabled = url === disabledFileUrl;
               const isPcd = file.type === 'pointcloud' || isPCDUrl(url);
               const roomSlug = roomSlugs.find(
-                (s) => roomsForDate[s]?.[activeTab]?.some((f) => f.id === file.id)
+                (s) => (roomsForDate[s] ? filesInGroup(roomsForDate[s], activeTab) : []).some((f) => f.id === file.id)
               ) ?? '';
               return (
                 <PickerThumbnail

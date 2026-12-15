@@ -12,6 +12,7 @@ import { Box, ChevronRight, FileText, Image as ImageIcon, Video, type LucideIcon
 import { useEffect, useState } from 'react';
 import { getExplorerByRoom } from '@/services/apiClient';
 import type { ApiRoom, ApiRoomMediaGroup } from '@/types/api';
+import { totalFiles } from '@/lib/shapes';
 
 const roomOpenKey = (roomId: string) => `sitescope.sidebar.roomOpen.${roomId}`;
 
@@ -110,8 +111,7 @@ function DateNode({
   date: string;
   group: ApiRoomMediaGroup;
 }) {
-  const total =
-    group.images.length + group.videos.length + group.pointclouds.length + group.pdfs.length;
+  const total = totalFiles(group);
   return (
     <Link
       href={`/app/room-explorer?project=${encodeURIComponent(projectSlug)}&room=${encodeURIComponent(roomSlug)}&date=${encodeURIComponent(date)}`}

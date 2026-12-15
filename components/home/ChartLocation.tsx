@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import { useEffect, useState } from 'react';
 import { getExplorerByRoom, listRooms } from '@/services/apiClient';
+import { totalFiles } from '@/lib/shapes';
 
 type Row = { room: string; slug: string; total: number };
 
@@ -27,15 +28,7 @@ export function ChartLocation({ projectId, hoveredRoom }: { projectId?: string; 
         const result: Row[] = await Promise.all(
           targetRooms.map(async (r) => {
             const res = await getExplorerByRoom(r.slug, r.project_id);
-            const total = Object.values(res.dates).reduce(
-              (s, g) =>
-                s +
-                g.images.length +
-                g.videos.length +
-                g.pointclouds.length +
-                g.pdfs.length,
-              0,
-            );
+            const total = Object.values(res.dates).reduce((s, g) => s + totalFiles(g), 0);
             return { room: r.name, slug: r.slug, total };
           }),
         );

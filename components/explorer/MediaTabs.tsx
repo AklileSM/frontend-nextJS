@@ -2,9 +2,14 @@
 
 import { motion } from 'framer-motion';
 
-export type MediaTab = 'images' | 'videos' | 'pointclouds' | 'pdfs';
+/** A tab is an explorer *group* from the shape registry (lib/shapes.ts): the
+ *  four original tabs plus e.g. "audio", "measurements" and "other"
+ *  (Download only). */
+export type MediaTab = string;
 
-const TABS: Array<{ id: MediaTab; label: string }> = [
+export type MediaTabSpec = { id: MediaTab; label: string; downloadOnly?: boolean };
+
+export const DEFAULT_TABS: MediaTabSpec[] = [
   { id: 'images', label: 'Images' },
   { id: 'videos', label: 'Videos' },
   { id: 'pointclouds', label: 'Point clouds' },
@@ -16,16 +21,18 @@ type Props = {
   counts: Record<MediaTab, number>;
   onChange: (tab: MediaTab) => void;
   railId?: string;
+  /** Tabs to show, in order. Defaults to the four original tabs. */
+  tabs?: MediaTabSpec[];
 };
 
-export function MediaTabs({ active, counts, onChange, railId = 'media-tab-rail' }: Props) {
+export function MediaTabs({ active, counts, onChange, railId = 'media-tab-rail', tabs = DEFAULT_TABS }: Props) {
   return (
     <div className="flex justify-center">
       <div
         role="tablist"
-        className="inline-flex items-center gap-1 rounded-2xl border border-base-800 bg-base-800/50 p-1.5"
+        className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-base-800 bg-base-800/50 p-1.5"
       >
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const isActive = active === t.id;
           return (
             <button
@@ -34,9 +41,10 @@ export function MediaTabs({ active, counts, onChange, railId = 'media-tab-rail' 
               aria-selected={isActive}
               type="button"
               onClick={() => onChange(t.id)}
+              title={t.downloadOnly ? 'Files SiteScope keeps but cannot display. Download them to open.' : undefined}
               className={`relative flex items-center gap-2.5 rounded-xl px-5 py-2.5 text-[15px] font-medium transition-colors ${
                 isActive ? 'text-white' : 'text-ink-400 hover:text-white'
-              }`}
+              } ${t.downloadOnly && !isActive ? 'border border-dashed border-base-600' : 'border border-transparent'}`}
             >
               {isActive && (
                 <motion.span
@@ -50,7 +58,7 @@ export function MediaTabs({ active, counts, onChange, railId = 'media-tab-rail' 
                   isActive ? 'bg-amber-500/15 text-amber-500' : 'bg-base-700/50 text-ink-500'
                 }`}
               >
-                {counts[t.id]}
+                {counts[t.id] ?? 0}
               </span>
             </button>
           );

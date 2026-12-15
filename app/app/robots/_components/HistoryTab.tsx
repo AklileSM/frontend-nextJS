@@ -1,12 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Trash2 } from 'lucide-react';
-import type { ApiRobotMission } from '@/types/api';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ChevronDown, ExternalLink, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import type { ApiMediaFile, ApiRobotMission } from '@/types/api';
+import { stopHref } from '@/services/api/captures';
+import { getFileAssetDetails } from '@/services/api/files';
+import { setViewerContext, viewerHrefFor } from '@/components/explorer/viewerContext';
 import {
   canDeleteMission,
   formatCaptureOutputs,
   captureOutputsOf,
+  extraPayloadNamesOf,
   formatMissionTime,
   missionFailureMessage,
   missionProgressEvents,
@@ -66,7 +73,10 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
             </span>
           ) : null}
           <span className="hidden shrink-0 font-mono text-[10px] uppercase text-ink-500 sm:inline">
-            {formatCaptureOutputs(captureOutputsOf(mission))}
+            {[
+              ...(captureOutputsOf(mission).length ? [formatCaptureOutputs(captureOutputsOf(mission))] : []),
+              ...extraPayloadNamesOf(mission),
+            ].join(' + ')}
           </span>
           <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${OUTCOME_STYLES[mission.status] ?? 'border-base-800 bg-base-950 text-ink-400'}`}>
             {OUTCOME_LABELS[mission.status] ?? mission.status}
@@ -95,8 +105,60 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
             ))}
           </ol>
           {failure ? <p className="mt-3 text-[12px] text-red-200">{failure}</p> : null}
+          <MissionStops mission={mission} />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Each stop opens its capture record (everything taken there). Missions from before capture
+ *  records only have the uploaded file: that opens in its viewer instead. */
+function MissionStops({ mission }: { mission: ApiRobotMission }) {
+  const router = useRouter();
+  const stops = [...(mission.steps ?? [])].sort((a, b) => a.sequence_index - b.sequence_index)
+    .filter((step) => step.capture_id || step.uploaded_file_id);
+  if (!stops.length) return null;
+
+  const openFile = async (fileId: string) => {
+    try {
+      const details = await getFileAssetDetails(fileId);
+      const file: ApiMediaFile = {
+        id: details.id,
+        src: `/api/files/${details.id}/content`,
+        full_src: `/api/files/${details.id}/content`,
+        type: details.media_type,
+        file_name: details.display_name,
+        capture_date: details.capture_date,
+      };
+      setViewerContext({ file, roomSlug: details.room_slug, projectSlug: details.project_slug,
+        date: details.capture_date, origin: 'project' });
+      router.push(viewerHrefFor(file));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not open the file');
+    }
+  };
+
+  return (
+    <div className="mt-3 flex flex-wrap gap-2 border-t border-base-800 pt-3">
+      {stops.map((step) => (step.capture_id ? (
+        <Link
+          key={step.id}
+          href={stopHref(step.capture_id)}
+          className="inline-flex items-center gap-1.5 rounded-md border border-base-700 px-2.5 py-1 text-[12px] text-ink-100 transition hover:border-amber-500/50"
+        >
+          <ExternalLink size={11} /> {step.waypoint_name}
+        </Link>
+      ) : (
+        <button
+          key={step.id}
+          type="button"
+          onClick={() => void openFile(step.uploaded_file_id as string)}
+          className="inline-flex items-center gap-1.5 rounded-md border border-base-700 px-2.5 py-1 text-[12px] text-ink-100 transition hover:border-amber-500/50"
+        >
+          <ExternalLink size={11} /> {step.waypoint_name} photo
+        </button>
+      )))}
     </div>
   );
 }

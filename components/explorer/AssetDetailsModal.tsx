@@ -1,10 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, CircleHelp, Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, CircleHelp, Download, Loader2 } from 'lucide-react';
 import { getFileAssetDetails } from '@/services/api/files';
+import Link from 'next/link';
+import { getCapture, stopHref } from '@/services/api/captures';
+import { AudioPlayer } from '@/components/captures/AudioPlayer';
 import { Modal } from '@/components/ui/Modal';
-import type { ApiFileAssetDetails, ApiMediaFile } from '@/types/api';
+import { formatMeasurement, measurementLabel } from '@/components/measurements/measurementLabels';
+import { opensInViewer } from '@/lib/shapes';
+import type { ApiFileAssetDetails, ApiMeasurement, ApiMediaFile } from '@/types/api';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -386,10 +391,76 @@ function QualityGateAttempts({ gate }: { gate: JsonRecord }) {
   );
 }
 
+/** Which payload made the file and which robot stop it belongs to, with the
+ *  numbers taken at that stop (flexible payload data). */
+function PayloadAndStop({ details }: { details: ApiFileAssetDetails }) {
+  const payload = details.payload ?? null;
+  const capture = details.capture ?? null;
+  const [measurements, setMeasurements] = useState<ApiMeasurement[] | null>(null);
+
+  useEffect(() => {
+    if (!capture?.id || !capture.measurement_count) return;
+    let cancelled = false;
+    getCapture(capture.id)
+      .then((c) => { if (!cancelled) setMeasurements(c.measurements); })
+      .catch(() => { if (!cancelled) setMeasurements([]); });
+    return () => { cancelled = true; };
+  }, [capture?.id, capture?.measurement_count]);
+
+  if (!payload && !capture) return null;
+  const payloadName = payload ? String(payload.name ?? payload.model ?? payload.id ?? payload.kind ?? 'Unknown') : null;
+  const notes = Array.isArray(payload?.capture_link_notes) ? (payload?.capture_link_notes as unknown[]).map(String) : [];
+
+  return (
+    <section>
+      <h3 className="mb-3 font-display text-[15px] font-semibold text-white">Payload and stop</h3>
+      <dl className="rounded-md border border-base-800 bg-base-950/30 px-4">
+        {payloadName && <OverviewRow label="Captured by" value={payloadName} />}
+        {payload?.kind && <OverviewRow label="Payload kind" value={humanize(String(payload.kind))} />}
+        {payload?.serial && <OverviewRow label="Serial" value={String(payload.serial)} mono />}
+        {payload?.requested_media_type && (
+          <OverviewRow
+            label="Sent as"
+            value={`${String(payload.requested_media_type)}: SiteScope can't display this type, so it is kept for download.`}
+          />
+        )}
+        {capture && (
+          <>
+            <OverviewRow label="Robot stop" value={capture.waypoint_name ?? capture.waypoint_key ?? 'Unnamed stop'} />
+            <OverviewRow label="Stopped at" value={new Date(capture.captured_at.endsWith('Z') ? capture.captured_at : `${capture.captured_at}Z`).toLocaleString()} />
+            {capture.robot_username && <OverviewRow label="Robot" value={capture.robot_username} />}
+            {capture.mission_id && (
+              <OverviewRow label="Mission" value={`${capture.mission_id.slice(0, 8)}… · stop ${capture.step_index ?? '?'}`} mono />
+            )}
+          </>
+        )}
+        {notes.map((note) => <OverviewRow key={note} label="Note" value={note} />)}
+      </dl>
+      {capture ? (
+        <Link href={stopHref(capture.id)} className="mt-2 inline-flex text-[12px] text-amber-400 hover:text-amber-300">
+          Open the robot stop: everything captured there →
+        </Link>
+      ) : null}
+      {measurements && measurements.length > 0 && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {measurements.map((m) => (
+            <div key={m.id} className={`rounded-md border px-3 py-2 ${m.file_id === details.id ? 'border-amber-500/40 bg-amber-500/5' : 'border-base-800 bg-base-950/55'}`}>
+              <p className="truncate text-[11px] text-ink-400" title={m.name}>{measurementLabel(m.name)}</p>
+              <p className="mt-0.5 font-mono text-[12px] text-white">{formatMeasurement(m.value, m.unit)}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function AssetDetailsModal({ file, open, onClose }: Props) {
   const [details, setDetails] = useState<ApiFileAssetDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const contentUrl = file.full_src || `/api/files/${file.id}/content`;
+  const viewable = opensInViewer(file.type);
 
   useEffect(() => {
     if (!open) return;
@@ -436,9 +507,20 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
       title="Asset details"
       subtitle={details?.display_name ?? file.file_name}
       footer={
-        <button type="button" onClick={onClose} className="rounded-md bg-amber-500 px-3.5 py-1.5 text-[13px] font-semibold text-base-950 transition hover:bg-amber-400">
-          Close
-        </button>
+        <div className="flex items-center gap-2">
+          {!viewable && (
+            <a
+              href={contentUrl}
+              download={details?.display_name ?? file.file_name}
+              className="inline-flex items-center gap-1.5 rounded-md border border-base-700 px-3.5 py-1.5 text-[13px] font-medium text-ink-100 transition hover:border-ink-400 hover:text-white"
+            >
+              <Download size={14} /> Download
+            </a>
+          )}
+          <button type="button" onClick={onClose} className="rounded-md bg-amber-500 px-3.5 py-1.5 text-[13px] font-semibold text-base-950 transition hover:bg-amber-400">
+            Close
+          </button>
+        </div>
       }
     >
       {loading && (
@@ -472,7 +554,17 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
               <OverviewRow label="File size" value={formatBytes(details.file_size)} />
               <OverviewRow label="Content type" value={details.content_type ?? 'Not recorded'} mono />
             </dl>
+            {file.type === 'other' && (
+              <p className="mt-2 text-[11px] text-ink-500">
+                Download only: SiteScope keeps this file but has no viewer for it. Use Download to open it.
+              </p>
+            )}
+            {details.media_type === 'audio' && (
+              <div className="mt-3"><AudioPlayer src={contentUrl} /></div>
+            )}
           </section>
+
+          <PayloadAndStop details={details} />
 
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

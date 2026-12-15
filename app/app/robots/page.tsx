@@ -20,6 +20,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import type { ApiRobotCapturePoint, ApiRobotMap, ApiRobotMission } from '@/types/api';
 import type { RobotAssistantDraft } from '@/services/api/robotAssistant';
 import { RobotContextBar } from './_components/RobotContextBar';
+import { RobotPayloadsPanel } from './_components/RobotPayloadsPanel';
 import { ConnectControl } from './_components/ConnectControl';
 import { RouteTab } from './_components/RouteTab';
 import { ProgressTab } from './_components/ProgressTab';
@@ -29,6 +30,7 @@ import { SchedulesTab } from './_components/SchedulesTab';
 import { useRobotTelemetry } from './_hooks/useRobotTelemetry';
 import { isActiveMissionStatus, routeSummary, unavailableCaptures } from './_lib/missions';
 import type { CaptureOutput } from './_lib/missions';
+import { captureModeFor, captureRobotMeta, extraPayloadsOf, type PayloadSelection } from './_lib/payloadOrder';
 import { formatQuietFor } from './_lib/presence';
 
 export const dynamic = 'force-dynamic';
@@ -71,6 +73,7 @@ export default function RobotPage() {
   const [highlightScheduleId, setHighlightScheduleId] = useState<string | null>(null);
   const draftKind = useRef<RobotAssistantDraft['kind'] | null>(initialTab ? workspace.draft?.kind ?? null : null);
   const [captureOutputs, setCaptureOutputs] = useState<CaptureOutput[]>(['image']);
+  const [extraPayloads, setExtraPayloads] = useState<PayloadSelection[]>([]);
   const [continueOnFailure, setContinueOnFailure] = useState(true);
   const [starting, startCapture] = useTransition();
   const [pending, setPending] = useState<{ type: 'cancel' | 'stop' | 'force-close' | 'delete'; mission: ApiRobotMission } | null>(null);
@@ -119,6 +122,7 @@ export default function RobotPage() {
   }, [activeMission, projectSlug, robotId]);
 
   const unavailable = useMemo(() => unavailableCaptures(selectedRobot), [selectedRobot]);
+  const payloadCatalog = useMemo(() => extraPayloadsOf(selectedRobot), [selectedRobot]);
 
   /* The route's capture choice follows the robot's payloads: an unplugged LiDAR drops the 3D
    * scan, and if nothing chosen is left, the first type that still works is picked. */
@@ -163,7 +167,9 @@ export default function RobotPage() {
         return;
       }
       setSelectedIds(draft.point_ids);
-      if (draft.capture.length) setCaptureOutputs(draft.capture);
+      // "A thermal image" alone is not also a photo: the payloads count as a choice too.
+      if (draft.capture.length || draft.payloads?.length) setCaptureOutputs(draft.capture);
+      if (draft.payloads) setExtraPayloads(draft.payloads);
     },
   });
 
@@ -206,10 +212,10 @@ export default function RobotPage() {
         robot_id: robotId,
         project_slug: projectSlug,
         capture_point_ids: selectedIds,
-        capture_mode: captureOutputs.includes('image') ? 'panorama' : 'pointcloud',
+        capture_mode: captureModeFor(captureOutputs),
         capture_date: todayIso(),
         retry_policy: { continue_on_failure: continueOnFailure },
-        robot_meta: { capture_outputs: captureOutputs },
+        robot_meta: captureRobotMeta(captureOutputs, extraPayloads),
       })
         .then((mission) => {
           toast.success(`Capture started, ${routeSummary(mission)}`);
@@ -219,7 +225,7 @@ export default function RobotPage() {
         })
         .catch((err) => toast.error(err instanceof Error ? err.message : 'Could not start the capture'));
     });
-  }, [captureOutputs, continueOnFailure, isConnected, projectSlug, refresh, robotId, selectedIds]);
+  }, [captureOutputs, continueOnFailure, extraPayloads, isConnected, projectSlug, refresh, robotId, selectedIds]);
 
   // Follow the robot into Progress when a capture starts, since that is the view that works.
   useEffect(() => {
@@ -289,6 +295,7 @@ export default function RobotPage() {
           activeMission={currentMission}
         />
       </div>
+      {robotId ? <div className="mt-3"><RobotPayloadsPanel robot={selectedRobot} projectId={projectId} onChanged={refresh} /></div> : null}
 
       {robotId ? (
         <div className="mt-3">
@@ -327,6 +334,9 @@ export default function RobotPage() {
             captureOutputs={captureOutputs}
             onCaptureOutputsChange={setCaptureOutputs}
             unavailableCaptures={unavailable}
+            payloadCatalog={payloadCatalog}
+            extraPayloads={extraPayloads}
+            onExtraPayloadsChange={setExtraPayloads}
             continueOnFailure={continueOnFailure}
             onContinueOnFailureChange={setContinueOnFailure}
             onStart={handleStart}
@@ -344,6 +354,7 @@ export default function RobotPage() {
             robotId={robotId}
             capturePoints={capturePoints}
             unavailableCaptures={unavailable}
+            payloadCatalog={payloadCatalog}
             onMissionQueued={() => {
               void refresh();
               setTab('progress');

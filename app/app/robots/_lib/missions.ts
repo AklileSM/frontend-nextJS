@@ -151,7 +151,28 @@ export function captureOutputsOf(mission: ApiRobotMission): CaptureOutput[] {
     ? raw.filter((value): value is CaptureOutput => value === 'image' || value === 'pointcloud')
     : [];
   if (outputs.length > 0) return outputs;
+  // An order for other payloads only (robot_meta.payloads, no photo or 3D scan).
+  if (Array.isArray(mission.robot_meta?.['payloads']) && !Array.isArray(raw)) return [];
   return mission.capture_mode === 'pointcloud' ? ['pointcloud'] : ['image'];
+}
+
+/** Names of the other payloads a mission ordered ("thermal camera" etc.), from robot_meta. */
+export function extraPayloadNamesOf(mission: ApiRobotMission): string[] {
+  const raw = mission.robot_meta?.['payloads'];
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const record = item as Record<string, unknown>;
+      const id = String(record.id ?? '');
+      const outputs = Array.isArray(record.outputs) ? record.outputs.map(String) : [];
+      // The camera's photo and the LiDAR's scan are named by formatCaptureOutputs already.
+      if (id === 'camera' || id === 'lidar') {
+        const covered = id === 'camera' ? 'image' : 'pointcloud';
+        return outputs.filter((o) => o !== covered).map((o) => o.replace(/_/g, ' '));
+      }
+      return id ? [id.replace(/_/g, ' ')] : [];
+    });
 }
 
 /** "PCD" is as much jargon as Swagger is; users get Photo and 3D scan. */

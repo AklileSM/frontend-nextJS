@@ -13,6 +13,7 @@ import {
 } from '@/lib/engineeringReportPdf';
 import { flagsFromObservationBooleans } from '@/lib/observationReportFlags';
 import { getFileAssetDetails } from '@/services/api/files';
+import { loadPayloadReportSection } from '@/lib/payloadReport';
 import {
   createReportWithPdf,
   createViewerFieldDraft,
@@ -134,6 +135,7 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
   const [includeVisualAssessment, setIncludeVisualAssessment] = useState(true);
   const [includeEngineerComments, setIncludeEngineerComments] = useState(true);
   const [includeAnnotations, setIncludeAnnotations] = useState(true);
+  const [includePayloadData, setIncludePayloadData] = useState(true);
   const [safetyConcern, setSafetyConcern] = useState(false);
   const [qualityConcern, setQualityConcern] = useState(false);
   const [scheduleDelayed, setScheduleDelayed] = useState(false);
@@ -177,6 +179,8 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
       }),
     );
 
+    const payloadData = includePayloadData ? await loadPayloadReportSection(file) : null;
+
     const doc = buildFieldObservationPdf({
       documentTitle,
       assessmentMethodSubtitle: assessmentSubtitle(viewerKind),
@@ -198,6 +202,7 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
         includeAnnotations,
         annotationsHeading: 'Image annotations',
         annotations: enrichedAnnotations,
+        payloadData,
       },
       flags: {
         scheduleDelayed,
@@ -382,6 +387,13 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
               </span>
             }
           />
+          {file.capture_id ? (
+            <CheckboxField
+              checked={includePayloadData}
+              onChange={setIncludePayloadData}
+              label="Payload data (readings and settings from the robot)"
+            />
+          ) : null}
           {neitherSelected && (
             <p className="text-[12px] text-amber-400">Select at least one section to publish.</p>
           )}

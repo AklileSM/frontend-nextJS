@@ -84,6 +84,9 @@ export function useSpeech() {
   const speak = useCallback(
     (text: string) => {
       if (typeof window === 'undefined') return;
+      // The mic is open (it stays usable while a reply is on its way): a reply spoken now would be
+      // transcribed into what the person is saying. It still shows in the chat.
+      if (recognitionRef.current) return;
       stopSpeaking();
       const spoken = toSpeech(text);
       const speakWithBrowser = () => {

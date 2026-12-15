@@ -3,6 +3,7 @@
 
 import type { ApiMediaFile, ApiRoom, ApiRoomMediaGroup } from '@/types/api';
 import type { MediaTab } from '@/components/explorer/MediaTabs';
+import { filesInGroup, groupForType } from '@/lib/shapes';
 
 /** The explorer endpoint may key rooms by name OR slug — try both. */
 export function pickGroup(
@@ -13,19 +14,16 @@ export function pickGroup(
 }
 
 export function emptyGroup(): ApiRoomMediaGroup {
-  return { images: [], videos: [], pointclouds: [], pdfs: [] };
+  return { images: [], videos: [], pointclouds: [], pdfs: [], extra: {}, measurement_count: 0 };
 }
 
 export function filesForTab(group: ApiRoomMediaGroup, tab: MediaTab): ApiMediaFile[] {
-  return group[tab];
+  return filesInGroup(group, tab);
 }
 
 /** Map the API's file type to the explorer's tab id. Used by the uploader's
  *  `onUploaded` callback so the user lands on the tab containing their new
  *  file. */
-export const TYPE_TO_TAB: Record<ApiMediaFile['type'], MediaTab> = {
-  image: 'images',
-  video: 'videos',
-  pointcloud: 'pointclouds',
-  pdf: 'pdfs',
-};
+export function tabForType(type: ApiMediaFile['type']): MediaTab {
+  return groupForType(type);
+}

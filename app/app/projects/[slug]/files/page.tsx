@@ -21,6 +21,9 @@ import { RoomFilterMenu } from '@/components/explorer/RoomFilterMenu';
 import { QualityCsvExportModal } from '@/components/explorer/QualityCsvExportModal';
 import { BulkActionBar } from '@/components/explorer/BulkActionBar';
 import { MediaTabs, type MediaTab } from '@/components/explorer/MediaTabs';
+import { useExplorerTabs } from '@/components/explorer/useExplorerTabs';
+import { MeasurementsPanel } from '@/components/measurements/MeasurementsPanel';
+import { MEASUREMENTS_GROUP, totalFiles } from '@/lib/shapes';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { UploadTour } from '@/components/onboarding/UploadTour';
@@ -33,7 +36,7 @@ import type {
 import { RoomSection } from './_components/RoomSection';
 import { Uploader } from './_components/Uploader';
 import { Skeleton } from './_components/Skeleton';
-import { emptyGroup, filesForTab, pickGroup, TYPE_TO_TAB } from './_components/helpers';
+import { emptyGroup, filesForTab, pickGroup, tabForType } from './_components/helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,7 +112,7 @@ export default function FileExplorerPage() {
     return rooms.filter((room) => {
       const group = pickGroup(response.rooms, room);
       if (!group) return false;
-      return group.images.length + group.videos.length + group.pointclouds.length + group.pdfs.length > 0;
+      return totalFiles(group) + (group.measurement_count ?? 0) > 0;
     });
   }, [rooms, response]);
 
@@ -123,19 +126,17 @@ export default function FileExplorerPage() {
     [roomsWithFiles, effectiveSelected],
   );
 
-  const counts = useMemo(() => {
-    const result: Record<MediaTab, number> = { images: 0, videos: 0, pointclouds: 0, pdfs: 0 };
-    if (!response) return result;
-    for (const room of visibleRooms) {
-      const group = pickGroup(response.rooms, room);
-      if (!group) continue;
-      result.images += group.images.length;
-      result.videos += group.videos.length;
-      result.pointclouds += group.pointclouds.length;
-      result.pdfs += group.pdfs.length;
-    }
-    return result;
-  }, [response, visibleRooms]);
+  // Tabs from data: the four original tabs always; Audio, Measurements,
+  // Download only, ... only when the visible rooms have something in them.
+  const visibleGroups = useMemo(
+    () => (response ? visibleRooms.map((room) => pickGroup(response.rooms, room)).filter((g) => g !== null) : []),
+    [response, visibleRooms],
+  );
+  const { tabs, counts } = useExplorerTabs(visibleGroups);
+  useEffect(() => {
+    // A tab that has nothing on the new date/rooms disappears; fall back to Images.
+    if (response && !tabs.some((t) => t.id === tab)) setTab('images');
+  }, [response, tabs, tab]);
 
   // Flat, ordered list of every file currently rendered on this page, used
   // as the index space for shift-range selection.
@@ -393,7 +394,7 @@ export default function FileExplorerPage() {
             captureDate={date}
             onUploaded={(type) => {
               setReloadToken((t) => t + 1);
-              setTab(TYPE_TO_TAB[type]);
+              setTab(tabForType(type));
             }}
             onClose={() => setShowUploader(false)}
             visible={showUploader}
@@ -407,11 +408,19 @@ export default function FileExplorerPage() {
       )}
 
       <div className="mt-8">
-        <MediaTabs active={tab} counts={counts} onChange={setTab} railId="file-explorer-tab" />
+        <MediaTabs active={tab} counts={counts} tabs={tabs} onChange={setTab} railId="file-explorer-tab" />
       </div>
 
       <div className="mt-6 space-y-10">
         {!response && <Skeleton />}
+        {response && tab === MEASUREMENTS_GROUP && visibleRooms.length > 0 && (
+          <MeasurementsPanel
+            projectRef={project.id}
+            projectSlug={slug}
+            date={date}
+            roomIds={visibleRooms.map((r) => r.id)}
+          />
+        )}
         {response && visibleRooms.length === 0 && (
           roomsWithFiles.length === 0
             ? <EmptyState icon={Calendar} title="No captures for this date" body="Try a different date from the sidebar calendar." />

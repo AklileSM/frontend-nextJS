@@ -16,6 +16,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useMyProjectRole } from '@/hooks/useMyProjectRole';
 import { BulkActionBar } from '@/components/explorer/BulkActionBar';
 import { MediaTabs, type MediaTab } from '@/components/explorer/MediaTabs';
+import { useExplorerTabs } from '@/components/explorer/useExplorerTabs';
+import { MeasurementsPanel } from '@/components/measurements/MeasurementsPanel';
+import { MEASUREMENTS_GROUP, filesInGroup } from '@/lib/shapes';
 import { DateFilterMenu } from '@/components/explorer/DateFilterMenu';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -240,16 +243,12 @@ function Inner() {
   const { canDelete: roleCanDelete } = useMyProjectRole(activeProjectId);
   const canDelete = (user?.is_admin ?? false) || roleCanDelete;
 
-  const counts = useMemo(() => {
-    const result: Record<MediaTab, number> = { images: 0, videos: 0, pointclouds: 0, pdfs: 0 };
-    for (const [, group] of datesEntries) {
-      result.images += group.images.length;
-      result.videos += group.videos.length;
-      result.pointclouds += group.pointclouds.length;
-      result.pdfs += group.pdfs.length;
-    }
-    return result;
-  }, [datesEntries]);
+  // Tabs from data (four original tabs always, others only with data).
+  const visibleGroups = useMemo(() => datesEntries.map(([, group]) => group), [datesEntries]);
+  const { tabs, counts } = useExplorerTabs(visibleGroups);
+  useEffect(() => {
+    if (response && !tabs.some((t) => t.id === tab)) setTab('images');
+  }, [response, tabs, tab]);
 
   // Auto-refresh while any point cloud in view is pending/processing; toast on completion.
   useEffect(() => {
@@ -294,7 +293,7 @@ function Inner() {
   const flatVisibleFiles = useMemo<ApiMediaFile[]>(() => {
     const out: ApiMediaFile[] = [];
     for (const [, group] of datesEntries) {
-      for (const f of group[tab]) {
+      for (const f of filesInGroup(group, tab)) {
         if (!hiddenFileIds.has(f.id)) out.push(f);
       }
     }
@@ -433,14 +432,17 @@ function Inner() {
       </motion.section>
 
       <div className="mt-8">
-        <MediaTabs active={tab} counts={counts} onChange={setTab} railId="room-explorer-tab" />
+        <MediaTabs active={tab} counts={counts} tabs={tabs} onChange={setTab} railId="room-explorer-tab" />
       </div>
 
       <div className="mt-6 space-y-10">
         {!response && <Skeleton />}
+        {response && tab === MEASUREMENTS_GROUP && activeProjectId && activeRoom && (
+          <MeasurementsPanel projectRef={activeProjectId} projectSlug={projectSlug} roomIds={[activeRoom.id]} />
+        )}
         {response &&
           datesEntries.map(([date, group]) => {
-            const files = group[tab].filter((f) => !hiddenFileIds.has(f.id));
+            const files = filesInGroup(group, tab).filter((f) => !hiddenFileIds.has(f.id));
             if (!files.length) return null;
             return (
               <DateSection

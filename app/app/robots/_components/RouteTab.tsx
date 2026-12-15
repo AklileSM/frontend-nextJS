@@ -17,6 +17,9 @@ import type { Placement } from './RobotMapSurface';
 import { normalizedToMapPose } from '../_lib/robotMap';
 import { formatCaptureOutputs } from '../_lib/missions';
 import type { CaptureOutput, UnavailableCaptures } from '../_lib/missions';
+import type { ApiRobotPayload } from '@/types/api';
+import type { PayloadSelection } from '../_lib/payloadOrder';
+import { PayloadPicker, extrasReady } from './PayloadPicker';
 
 const CAPTURE_OUTPUT_OPTIONS: Array<{ value: CaptureOutput; label: string }> = [
   { value: 'image', label: 'Photo' },
@@ -37,6 +40,10 @@ type Props = {
   onCaptureOutputsChange: (outputs: CaptureOutput[]) => void;
   /** Capture types the robot can't do right now, with the reason; they can't be picked. */
   unavailableCaptures?: UnavailableCaptures;
+  /** Payloads beyond the camera and LiDAR, from the robot's manifests. */
+  payloadCatalog?: ApiRobotPayload[];
+  extraPayloads?: PayloadSelection[];
+  onExtraPayloadsChange?: (next: PayloadSelection[]) => void;
   continueOnFailure: boolean;
   onContinueOnFailureChange: (value: boolean) => void;
   onStart: () => void;
@@ -57,6 +64,9 @@ export function RouteTab({
   captureOutputs,
   onCaptureOutputsChange,
   unavailableCaptures = {},
+  payloadCatalog = [],
+  extraPayloads = [],
+  onExtraPayloadsChange,
   continueOnFailure,
   onContinueOnFailureChange,
   onStart,
@@ -151,14 +161,18 @@ export function RouteTab({
 
   const toggleOutput = useCallback((output: CaptureOutput) => {
     if (captureOutputs.includes(output)) {
-      if (captureOutputs.length === 1) return;
+      // Something must be captured: the last Photo/3D scan stays unless another payload is on.
+      if (captureOutputs.length === 1 && extraPayloads.length === 0) return;
       onCaptureOutputsChange(captureOutputs.filter((item) => item !== output));
       return;
     }
     onCaptureOutputsChange([...captureOutputs, output]);
-  }, [captureOutputs, onCaptureOutputsChange]);
+  }, [captureOutputs, extraPayloads.length, onCaptureOutputsChange]);
   // Only when nothing at all works: the page already swaps a missing type for one that does.
-  const captureBlocked = captureOutputs.every((output) => unavailableCaptures[output]);
+  const nothingChosen = captureOutputs.length === 0 && extraPayloads.length === 0;
+  const nothingWorks =
+    captureOutputs.length > 0 && captureOutputs.every((output) => unavailableCaptures[output]) && extraPayloads.length === 0;
+  const captureBlocked = nothingChosen || nothingWorks || !extrasReady(payloadCatalog, extraPayloads);
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_minmax(300px,360px)]">
@@ -353,7 +367,7 @@ export function RouteTab({
               aria-haspopup="menu"
               aria-expanded={outputMenuOpen}
             >
-              <span>{formatCaptureOutputs(captureOutputs)}</span>
+              <span>{captureOutputs.length ? formatCaptureOutputs(captureOutputs) : 'No photo or 3D scan'}</span>
               <ChevronDown size={15} className={`text-ink-400 transition-transform ${outputMenuOpen ? 'rotate-180' : ''}`} />
             </button>
             {outputMenuOpen ? (
@@ -372,7 +386,7 @@ export function RouteTab({
                       <input
                         type="checkbox"
                         checked={checked}
-                        disabled={Boolean(reason) || (checked && captureOutputs.length === 1)}
+                        disabled={Boolean(reason) || (checked && captureOutputs.length === 1 && extraPayloads.length === 0)}
                         onChange={() => toggleOutput(option.value)}
                         className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500 disabled:opacity-60"
                       />
@@ -390,6 +404,10 @@ export function RouteTab({
               {option.label} isn&apos;t available: {unavailableCaptures[option.value]}
             </p>
           ))}
+
+          {onExtraPayloadsChange ? (
+            <PayloadPicker payloads={payloadCatalog} value={extraPayloads} onChange={onExtraPayloadsChange} />
+          ) : null}
 
           <label className="mt-3 flex items-center gap-3 text-[13px] text-ink-200">
             <input
@@ -412,7 +430,11 @@ export function RouteTab({
           Start capture
         </button>
         {captureBlocked && route.length > 0 ? (
-          <p className="mt-2 text-center text-[12px] text-ink-500">The robot can&apos;t capture anything right now.</p>
+          <p className="mt-2 text-center text-[12px] text-ink-500">
+            {nothingWorks
+              ? <>The robot can&apos;t capture anything right now.</>
+              : nothingChosen ? 'Choose what to capture.' : 'Check the payloads above: one still needs a setting or is unplugged.'}
+          </p>
         ) : null}
         {!connected && route.length > 0 ? (
           <p className="mt-2 text-center text-[12px] text-ink-500">Connect the robot first to start a capture.</p>

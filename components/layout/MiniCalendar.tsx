@@ -91,7 +91,8 @@ export function MiniCalendar({ projectId }: { projectId?: string }) {
         if (cancelled) return;
         const next: DateCounts = {};
         for (const [date, c] of Object.entries(res.dates)) {
-          next[date] = { total: c.images + c.videos + c.pointclouds + c.pdfs };
+          const extra = Object.values(c.extra ?? {}).reduce((a, b) => a + b, 0);
+          next[date] = { total: c.images + c.videos + c.pointclouds + c.pdfs + extra };
         }
         setCounts(next);
         const dates = Object.keys(next).sort();

@@ -15,6 +15,7 @@ import { Modal } from '@/components/ui/Modal';
 import type {
   ApiRobotCapturePoint,
   ApiRobotMissionSchedule,
+  ApiRobotPayload,
 } from '@/types/api';
 import type {
   ApiRobotMissionScheduleRequest,
@@ -22,6 +23,8 @@ import type {
 } from '@/services/api/robots';
 import type { RobotAssistantDraft } from '@/services/api/robotAssistant';
 import type { CaptureOutput, UnavailableCaptures } from '../_lib/missions';
+import { captureModeFor, captureRobotMeta, extrasFromMeta, type PayloadSelection } from '../_lib/payloadOrder';
+import { PayloadPicker, extrasReady } from './PayloadPicker';
 
 const DAYS = [
   { value: 0, short: 'M', label: 'Monday' },
@@ -40,6 +43,8 @@ type FormState = {
   timezone: string;
   weekdays: number[];
   captureOutputs: CaptureOutput[];
+  /** Payloads beyond the camera and LiDAR, with their capture settings (repeated every run). */
+  extraPayloads: PayloadSelection[];
   continueOnFailure: boolean;
   busyPolicy: 'skip' | 'queue';
   autoConnect: boolean;
@@ -52,6 +57,8 @@ type Props = {
   capturePoints: ApiRobotCapturePoint[];
   /** Capture types the robot can't do right now, with the reason; they can't be picked. */
   unavailableCaptures?: UnavailableCaptures;
+  /** Payloads beyond the camera and LiDAR, from the robot's manifests. */
+  payloadCatalog?: ApiRobotPayload[];
   onMissionQueued: () => void;
   /** A schedule the assistant is building in the chat: shown filling in, read-only. */
   assistantDraft?: Extract<RobotAssistantDraft, { kind: 'schedule' }> | null;
@@ -94,6 +101,7 @@ function emptyForm(unavailable: UnavailableCaptures = {}): FormState {
     timezone: browserTimezone(),
     weekdays: DAYS.map((day) => day.value),
     captureOutputs: [firstWorking],
+    extraPayloads: [],
     continueOnFailure: true,
     busyPolicy: 'skip',
     autoConnect: true,
@@ -103,6 +111,8 @@ function emptyForm(unavailable: UnavailableCaptures = {}): FormState {
 
 function scheduleOutputs(schedule: ApiRobotMissionSchedule): CaptureOutput[] {
   const configured = schedule.robot_meta.capture_outputs;
+  // A schedule for other payloads only has no capture_outputs: no photo or 3D scan.
+  if (!Array.isArray(configured) && extrasFromMeta(schedule.robot_meta).length) return [];
   if (Array.isArray(configured)) {
     const outputs = configured.filter(
       (item): item is CaptureOutput => item === 'image' || item === 'pointcloud',
@@ -120,6 +130,7 @@ function formFromSchedule(schedule: ApiRobotMissionSchedule): FormState {
     timezone: schedule.timezone,
     weekdays: schedule.weekdays,
     captureOutputs: scheduleOutputs(schedule),
+    extraPayloads: extrasFromMeta(schedule.robot_meta),
     continueOnFailure: Boolean(schedule.retry_policy.continue_on_failure),
     busyPolicy: schedule.busy_policy,
     autoConnect: schedule.auto_connect,
@@ -161,6 +172,7 @@ export function SchedulesTab({
   robotId,
   capturePoints,
   unavailableCaptures = {},
+  payloadCatalog = [],
   onMissionQueued,
   assistantDraft = null,
   onAssistantDraftClose,
@@ -204,6 +216,7 @@ export function SchedulesTab({
         localTime: assistantDraft.time ?? '',
         weekdays: assistantDraft.weekdays,
         captureOutputs: assistantDraft.capture,
+        extraPayloads: assistantDraft.payloads ?? [],
       }
     : form;
   const focus = assistantDraft?.focus ? FOCUS_SECTION[assistantDraft.focus] : undefined;
@@ -259,7 +272,7 @@ export function SchedulesTab({
   const toggleOutput = (output: CaptureOutput) => {
     setForm((current) => {
       const selected = current.captureOutputs.includes(output);
-      if (selected && current.captureOutputs.length === 1) return current;
+      if (selected && current.captureOutputs.length === 1 && current.extraPayloads.length === 0) return current;
       return {
         ...current,
         captureOutputs: selected
@@ -282,6 +295,14 @@ export function SchedulesTab({
       toast.error('Choose at least one day');
       return;
     }
+    if (!form.captureOutputs.length && !form.extraPayloads.length) {
+      toast.error('Choose what to capture');
+      return;
+    }
+    if (!extrasReady(payloadCatalog, form.extraPayloads)) {
+      toast.error('Finish the settings for the other payloads');
+      return;
+    }
 
     const body: ApiRobotMissionScheduleRequest = {
       name: form.name.trim(),
@@ -291,9 +312,9 @@ export function SchedulesTab({
       local_time: form.localTime,
       timezone: form.timezone.trim(),
       weekdays: form.weekdays,
-      capture_mode: form.captureOutputs.includes('image') ? 'panorama' : 'pointcloud',
+      capture_mode: captureModeFor(form.captureOutputs),
       retry_policy: { continue_on_failure: form.continueOnFailure },
-      robot_meta: { capture_outputs: form.captureOutputs },
+      robot_meta: captureRobotMeta(form.captureOutputs, form.extraPayloads),
       busy_policy: form.busyPolicy,
       auto_connect: form.autoConnect,
       max_lateness_minutes: form.maxLatenessMinutes,
@@ -620,7 +641,7 @@ export function SchedulesTab({
                         type="checkbox"
                         checked={checked}
                         // An unavailable type already on a schedule can still be unticked.
-                        disabled={(Boolean(reason) && !checked) || (shown.captureOutputs.length === 1 && checked)}
+                        disabled={(Boolean(reason) && !checked) || (shown.captureOutputs.length === 1 && checked && shown.extraPayloads.length === 0)}
                         onChange={() => toggleOutput(value)}
                         className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500"
                       />
@@ -635,6 +656,13 @@ export function SchedulesTab({
                   {value === 'image' ? 'Photo' : '3D scan'} isn&apos;t available: {unavailableCaptures[value]}
                 </p>
               ))}
+              {!assistantDraft ? (
+                <PayloadPicker
+                  payloads={payloadCatalog}
+                  value={form.extraPayloads}
+                  onChange={(extraPayloads) => setForm((current) => ({ ...current, extraPayloads }))}
+                />
+              ) : null}
             </div>
             <div>
               <span className="text-[12px] text-ink-300">If robot is busy</span>

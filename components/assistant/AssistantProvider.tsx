@@ -191,7 +191,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       try {
         const summary = await getExplorerDatesSummaryForProject(selectedProject.id);
         const days = Object.entries(summary.dates)
-          .filter(([, c]) => c.images + c.videos + c.pointclouds + c.pdfs > 0)
+          .filter(([, c]) => c.images + c.videos + c.pointclouds + c.pdfs
+            + Object.values(c.extra ?? {}).reduce((sum, n) => sum + n, 0) > 0)
           .map(([day]) => day)
           .sort();
         const picked = getDateForScope(CALENDAR_SCOPE);
@@ -214,7 +215,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const listing = await getExplorerByRoom(room, selectedProject.id);
       const group = listing.dates[date];
       const file = group
-        ? [...group.images, ...group.videos, ...group.pointclouds, ...group.pdfs].find((f) => f.id === fileId)
+        ? [...group.images, ...group.videos, ...group.pointclouds, ...group.pdfs, ...Object.values(group.extra ?? {}).flat()]
+            .find((f) => f.id === fileId)
         : undefined;
       if (!file) throw new Error('not listed');
       setViewerContext({ file, roomSlug: room, projectSlug, date, origin: 'room' });
