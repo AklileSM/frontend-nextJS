@@ -1,7 +1,7 @@
 /** Orders for payloads beyond the built-in camera and LiDAR (flexible payload data, Phase 2).
  *
  *  The robot's drivers describe themselves (manifests); the backend turns them into a payload
- *  catalogue (`ApiRobotSummary.payloads`). The Photo / 3D scan choice stays as it was
+ *  catalogue (`ApiRobotSummary.payloads`). The 360 image / 3D scan choice stays as it was
  *  (`capture_outputs`); any other payload is ordered with `robot_meta.payloads`, each with the
  *  settings its manifest declares. With no extra payload chosen the order is exactly the old
  *  one, so robots without drivers see no change. */
@@ -17,11 +17,11 @@ export type PayloadSelection = {
   settings: Record<string, SettingValue>;
 };
 
-/** The outputs the Photo / 3D scan choice already covers. Anything else a payload makes (a
+/** The outputs the 360 image / 3D scan choice already covers. Anything else a payload makes (a
  *  camera's video, say) is ordered through the payload rows, with its settings. */
 const BUILT_IN_OUTPUTS: Record<string, string> = { camera: 'image', lidar: 'pointcloud' };
 
-/** Payload rows for the order form: every payload except what Photo / 3D scan covers. A camera
+/** Payload rows for the order form: every payload except what 360 image / 3D scan covers. A camera
  *  that also records video shows as a row with just its video output and video settings. */
 export function extraPayloadsOf(robot: ApiRobotSummary | null | undefined): ApiRobotPayload[] {
   const rows: ApiRobotPayload[] = [];
@@ -84,7 +84,7 @@ export function selectionProblems(payload: ApiRobotPayload, selection: PayloadSe
   return problems;
 }
 
-/** The robot_meta capture part of an order. Old shape when only Photo / 3D scan is chosen. */
+/** The robot_meta capture part of an order. Old shape when only 360 image / 3D scan is chosen. */
 export function captureRobotMeta(
   captureOutputs: CaptureOutput[],
   extras: PayloadSelection[],
@@ -125,7 +125,7 @@ export function extrasFromMeta(robotMeta: Record<string, unknown> | null | undef
     .filter((item) => typeof item.id === 'string')
     .map((item) => ({
       id: String(item.id),
-      // What Photo / 3D scan covers stays with those boxes; the rest is a payload row.
+      // What 360 image / 3D scan covers stays with those boxes; the rest is a payload row.
       outputs: (Array.isArray(item.outputs) ? item.outputs.map(String) : [])
         .filter((o) => o !== BUILT_IN_OUTPUTS[String(item.id)]),
       settings: (item.settings && typeof item.settings === 'object' ? item.settings : {}) as Record<string, SettingValue>,

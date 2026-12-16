@@ -1,9 +1,10 @@
 'use client';
 
 /** Order rows for payloads beyond the camera and LiDAR, built from their manifests: one row
- *  per payload with its outputs and a settings form, greyed out with the reason when it isn't
- *  available, and the "kept for download" note when SiteScope can't display an output. */
+ *  per payload with its outputs and a settings form, greyed out when it isn't available
+ *  (the reason is behind the "?"), and the "kept for download" note when SiteScope can't display an output. */
 
+import { InfoHint } from '@/components/ui/InfoHint';
 import type { ApiRobotPayload, ApiRobotPayloadSetting } from '@/types/api';
 import {
   activeSettings,
@@ -118,11 +119,12 @@ export function PayloadPicker({ payloads, value, onChange }: Props) {
                 className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500 disabled:opacity-60"
               />
               <span className="text-white">{payload.name}</span>
-              {unavailable ? <span className="ml-auto text-[11px] text-ink-500">unavailable</span> : null}
+              {unavailable ? (
+                <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-ink-500">
+                  unavailable <InfoHint text={payload.reason || 'Not available on the robot right now.'} />
+                </span>
+              ) : null}
             </label>
-            {unavailable ? (
-              <p className="mt-1.5 text-[12px] leading-relaxed text-amber-200/80">{payload.reason}</p>
-            ) : null}
             {selection ? (
               <div className="mt-2 space-y-2 pl-7">
                 {payload.outputs.length > 1 ? (

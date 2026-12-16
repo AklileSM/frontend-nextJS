@@ -374,7 +374,7 @@ function MountEditor({ entry, onChange }: EditorProps) {
           onChange={(e) => onChange({ ...entry, mount: e.target.checked ? { yaw_deg: 0, pitch_deg: 0, hfov_deg: 60, vfov_deg: 45 } : undefined })}
           className="h-3.5 w-3.5 rounded border-base-700 bg-base-950 text-amber-500"
         />
-        Lay its pictures over the 360 photo
+        Lay its pictures over the 360 image
       </label>
       {mount ? (
         <>

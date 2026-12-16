@@ -156,10 +156,32 @@ export function captureOutputsOf(mission: ApiRobotMission): CaptureOutput[] {
   return mission.capture_mode === 'pointcloud' ? ['pointcloud'] : ['image'];
 }
 
-/** Names of the other payloads a mission ordered ("thermal camera" etc.), from robot_meta. */
+/** What a payload was ordered to make, by payload id: "realsense" -> "image and video". Output
+ *  names start with the device's id ("realsense_image"), which is dropped here. */
+function payloadDataOf(mission: ApiRobotMission): Map<string, string> {
+  const raw = mission.robot_meta?.['payloads'];
+  const result = new Map<string, string>();
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (!isRecord(item) || typeof item.id !== 'string' || !Array.isArray(item.outputs)) continue;
+    const prefix = `${item.id}_`;
+    const kinds = item.outputs.map(String).map((output) => {
+      const kind = output.startsWith(prefix) ? output.slice(prefix.length) : output;
+      return kind.replace(/_/g, ' ');
+    });
+    if (kinds.length) result.set(item.id, joinWords(kinds));
+  }
+  return result;
+}
+
+function joinWords(words: string[]): string {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/** What the other payloads of a mission were ordered to make ("image and video from realsense"). */
 export function extraPayloadNamesOf(mission: ApiRobotMission): string[] {
   const raw = mission.robot_meta?.['payloads'];
   if (!Array.isArray(raw)) return [];
+  const dataOf = payloadDataOf(mission);
   return raw
     .flatMap((item) => {
       if (!item || typeof item !== 'object') return [];
@@ -171,17 +193,17 @@ export function extraPayloadNamesOf(mission: ApiRobotMission): string[] {
         const covered = id === 'camera' ? 'image' : 'pointcloud';
         return outputs.filter((o) => o !== covered).map((o) => o.replace(/_/g, ' '));
       }
-      return id ? [id.replace(/_/g, ' ')] : [];
+      return id ? [[dataOf.get(id), id.replace(/_/g, ' ')].filter(Boolean).join(' from ')] : [];
     });
 }
 
-/** "PCD" is as much jargon as Swagger is; users get Photo and 3D scan. */
+/** "PCD" is as much jargon as Swagger is; users get 360 image and 3D scan. */
 export function formatCaptureOutputs(outputs: CaptureOutput[]): string {
   const photo = outputs.includes('image');
   const scan = outputs.includes('pointcloud');
-  if (photo && scan) return 'Photo + 3D scan';
+  if (photo && scan) return '360 image + 3D scan';
   if (scan) return '3D scan';
-  return 'Photo';
+  return '360 image';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -199,16 +221,38 @@ export function normalizeProgressStatus(value: unknown): MissionProgressStatus {
   return 'pending';
 }
 
-function normalizeProgressEvent(value: unknown, index: number): MissionProgressEvent | null {
+const STAGE_VERB: Record<string, string> = { capturing: 'Capturing', uploading: 'Uploading' };
+
+/** The robot writes "Capturing room2", or only the device ("Capturing Realsense at room2"). Say
+ *  which data is captured: "Capturing 3D scan at room2", "Capturing image from Realsense at room2".
+ *  For another payload `media_type` is its id, and `payloadData` says what was ordered from it. */
+function stageLabel(event: Record<string, unknown>, label: string, payloadData: Map<string, string>): string | null {
+  const verb = STAGE_VERB[String(event.phase)];
+  const place = typeof event.waypoint_name === 'string' ? event.waypoint_name.trim() : '';
+  const media = event.media_type;
+  if (!verb || !place) return null;
+  if (media === 'image' || media === 'pointcloud') return `${verb} ${formatCaptureOutputs([media])} at ${place}`;
+  const data = payloadData.get(String(media));
+  const start = `${verb} `;
+  const end = ` at ${place}`;
+  if (!data || !label.startsWith(start) || !label.endsWith(end)) return null;
+  const device = label.slice(start.length, -end.length).trim();
+  return device ? `${verb} ${data} from ${device} at ${place}` : null;
+}
+
+const NO_PAYLOADS: Map<string, string> = new Map();
+
+function normalizeProgressEvent(value: unknown, index: number, payloadData = NO_PAYLOADS): MissionProgressEvent | null {
   if (!isRecord(value)) return null;
   const label = typeof value.label === 'string' && value.label.trim() ? value.label : null;
   if (!label) return null;
+  const clearLabel = stageLabel(value, label, payloadData);
   const detail = typeof value.detail === 'string' && value.detail.trim() ? value.detail : null;
   const at = [value.completed_at_utc, value.updated_at_utc, value.started_at_utc]
     .find((candidate): candidate is string => typeof candidate === 'string');
   return {
     id: typeof value.id === 'string' && value.id.trim() ? value.id : `progress-${index}`,
-    label,
+    label: clearLabel ?? label,
     status: normalizeProgressStatus(value.status),
     detail,
     at,
@@ -265,9 +309,10 @@ export function missionProgressEvents(mission: ApiRobotMission): MissionProgress
   };
 
   const raw = mission.result?.['progress_events'];
+  const payloadData = payloadDataOf(mission);
   const fromResult = Array.isArray(raw)
     ? raw
-      .map((event, index) => normalizeProgressEvent(event, index))
+      .map((event, index) => normalizeProgressEvent(event, index, payloadData))
       .filter((event): event is MissionProgressEvent => Boolean(event))
     : [];
 

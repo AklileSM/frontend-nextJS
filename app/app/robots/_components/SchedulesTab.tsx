@@ -11,6 +11,7 @@ import {
   updateRobotMissionSchedule,
 } from '@/services/apiClient';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { InfoHint } from '@/components/ui/InfoHint';
 import { Modal } from '@/components/ui/Modal';
 import type {
   ApiRobotCapturePoint,
@@ -111,7 +112,7 @@ function emptyForm(unavailable: UnavailableCaptures = {}): FormState {
 
 function scheduleOutputs(schedule: ApiRobotMissionSchedule): CaptureOutput[] {
   const configured = schedule.robot_meta.capture_outputs;
-  // A schedule for other payloads only has no capture_outputs: no photo or 3D scan.
+  // A schedule for other payloads only has no capture_outputs: no 360 image or 3D scan.
   if (!Array.isArray(configured) && extrasFromMeta(schedule.robot_meta).length) return [];
   if (Array.isArray(configured)) {
     const outputs = configured.filter(
@@ -626,7 +627,7 @@ export function SchedulesTab({
               <span className="text-[12px] text-ink-300">Capture</span>
               <div className="mt-2 space-y-2">
                 {([
-                  ['image', 'Photo'],
+                  ['image', '360 image'],
                   ['pointcloud', '3D scan'],
                 ] as Array<[CaptureOutput, string]>).map(([value, label]) => {
                   const checked = shown.captureOutputs.includes(value);
@@ -634,7 +635,6 @@ export function SchedulesTab({
                   return (
                     <label
                       key={value}
-                      title={reason}
                       className={`flex items-center gap-2.5 text-[13px] ${reason ? 'text-ink-500' : 'text-ink-200'}`}
                     >
                       <input
@@ -646,16 +646,15 @@ export function SchedulesTab({
                         className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500"
                       />
                       {label}
-                      {reason ? <span className="text-[11px] text-ink-500">unavailable</span> : null}
+                      {reason ? (
+                        <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-500">
+                          unavailable <InfoHint text={reason} />
+                        </span>
+                      ) : null}
                     </label>
                   );
                 })}
               </div>
-              {(['image', 'pointcloud'] as CaptureOutput[]).filter((value) => unavailableCaptures[value]).map((value) => (
-                <p key={value} className="mt-2 text-[12px] leading-relaxed text-amber-200/80">
-                  {value === 'image' ? 'Photo' : '3D scan'} isn&apos;t available: {unavailableCaptures[value]}
-                </p>
-              ))}
               {!assistantDraft ? (
                 <PayloadPicker
                   payloads={payloadCatalog}

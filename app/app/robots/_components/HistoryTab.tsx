@@ -56,6 +56,10 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
   const [open, setOpen] = useState(false);
   const failure = missionFailureMessage(mission);
   const scheduleName = scheduleNameOf(mission);
+  const captured = [
+    ...(captureOutputsOf(mission).length ? [formatCaptureOutputs(captureOutputsOf(mission))] : []),
+    ...extraPayloadNamesOf(mission),
+  ].join(' + ');
 
   return (
     <div className="rounded-xl border border-base-800 bg-base-950/50">
@@ -72,11 +76,8 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
               Scheduled
             </span>
           ) : null}
-          <span className="hidden shrink-0 font-mono text-[10px] uppercase text-ink-500 sm:inline">
-            {[
-              ...(captureOutputsOf(mission).length ? [formatCaptureOutputs(captureOutputsOf(mission))] : []),
-              ...extraPayloadNamesOf(mission),
-            ].join(' + ')}
+          <span title={captured} className="hidden max-w-[55%] shrink-0 truncate font-mono text-[10px] uppercase text-ink-500 sm:inline-block">
+            {captured}
           </span>
           <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${OUTCOME_STYLES[mission.status] ?? 'border-base-800 bg-base-950 text-ink-400'}`}>
             {OUTCOME_LABELS[mission.status] ?? mission.status}
@@ -156,7 +157,7 @@ function MissionStops({ mission }: { mission: ApiRobotMission }) {
           onClick={() => void openFile(step.uploaded_file_id as string)}
           className="inline-flex items-center gap-1.5 rounded-md border border-base-700 px-2.5 py-1 text-[12px] text-ink-100 transition hover:border-amber-500/50"
         >
-          <ExternalLink size={11} /> {step.waypoint_name} photo
+          <ExternalLink size={11} /> {step.waypoint_name} 360 image
         </button>
       )))}
     </div>

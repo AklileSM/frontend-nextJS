@@ -9,6 +9,7 @@ import {
   deleteRobotCapturePoint,
   updateRobotCapturePoint,
 } from '@/services/apiClient';
+import { InfoHint } from '@/components/ui/InfoHint';
 import { Modal } from '@/components/ui/Modal';
 import { MoreMenu } from '@/components/ui/MoreMenu';
 import type { ApiRobotCapturePoint, ApiRobotHomePose, ApiRobotMap } from '@/types/api';
@@ -22,7 +23,7 @@ import type { PayloadSelection } from '../_lib/payloadOrder';
 import { PayloadPicker, extrasReady } from './PayloadPicker';
 
 const CAPTURE_OUTPUT_OPTIONS: Array<{ value: CaptureOutput; label: string }> = [
-  { value: 'image', label: 'Photo' },
+  { value: 'image', label: '360 image' },
   { value: 'pointcloud', label: '3D scan' },
 ];
 
@@ -161,7 +162,7 @@ export function RouteTab({
 
   const toggleOutput = useCallback((output: CaptureOutput) => {
     if (captureOutputs.includes(output)) {
-      // Something must be captured: the last Photo/3D scan stays unless another payload is on.
+      // Something must be captured: the last 360 image/3D scan stays unless another payload is on.
       if (captureOutputs.length === 1 && extraPayloads.length === 0) return;
       onCaptureOutputsChange(captureOutputs.filter((item) => item !== output));
       return;
@@ -367,7 +368,7 @@ export function RouteTab({
               aria-haspopup="menu"
               aria-expanded={outputMenuOpen}
             >
-              <span>{captureOutputs.length ? formatCaptureOutputs(captureOutputs) : 'No photo or 3D scan'}</span>
+              <span>{captureOutputs.length ? formatCaptureOutputs(captureOutputs) : 'No 360 image or 3D scan'}</span>
               <ChevronDown size={15} className={`text-ink-400 transition-transform ${outputMenuOpen ? 'rotate-180' : ''}`} />
             </button>
             {outputMenuOpen ? (
@@ -378,7 +379,6 @@ export function RouteTab({
                   return (
                     <label
                       key={option.value}
-                      title={reason}
                       className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] transition ${
                         reason ? 'cursor-not-allowed text-ink-500' : 'cursor-pointer text-ink-200 hover:bg-base-800 hover:text-white'
                       }`}
@@ -391,19 +391,17 @@ export function RouteTab({
                         className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500 disabled:opacity-60"
                       />
                       {option.label}
-                      {reason ? <span className="ml-auto text-[11px] text-ink-500">unavailable</span> : null}
+                      {reason ? (
+                        <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-ink-500">
+                          unavailable <InfoHint text={reason} />
+                        </span>
+                      ) : null}
                     </label>
                   );
                 })}
               </div>
             ) : null}
           </div>
-
-          {CAPTURE_OUTPUT_OPTIONS.filter((option) => unavailableCaptures[option.value]).map((option) => (
-            <p key={option.value} className="mt-2 text-[12px] leading-relaxed text-amber-200/80">
-              {option.label} isn&apos;t available: {unavailableCaptures[option.value]}
-            </p>
-          ))}
 
           {onExtraPayloadsChange ? (
             <PayloadPicker payloads={payloadCatalog} value={extraPayloads} onChange={onExtraPayloadsChange} />
