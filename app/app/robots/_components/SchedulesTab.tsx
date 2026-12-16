@@ -93,15 +93,14 @@ function browserTimezone(): string {
   }
 }
 
-function emptyForm(unavailable: UnavailableCaptures = {}): FormState {
-  const firstWorking = (['image', 'pointcloud'] as CaptureOutput[]).find((output) => !unavailable[output]) ?? 'image';
+function emptyForm(): FormState {
   return {
     name: '',
     capturePointIds: [],
     localTime: '17:00',
     timezone: browserTimezone(),
     weekdays: DAYS.map((day) => day.value),
-    captureOutputs: [firstWorking],
+    captureOutputs: [], // Nothing is picked for the user.
     extraPayloads: [],
     continueOnFailure: true,
     busyPolicy: 'skip',
@@ -242,7 +241,7 @@ export function SchedulesTab({
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm(unavailableCaptures));
+    setForm(emptyForm());
     setFormOpen(true);
   };
 
@@ -273,7 +272,6 @@ export function SchedulesTab({
   const toggleOutput = (output: CaptureOutput) => {
     setForm((current) => {
       const selected = current.captureOutputs.includes(output);
-      if (selected && current.captureOutputs.length === 1 && current.extraPayloads.length === 0) return current;
       return {
         ...current,
         captureOutputs: selected
@@ -641,7 +639,7 @@ export function SchedulesTab({
                         type="checkbox"
                         checked={checked}
                         // An unavailable type already on a schedule can still be unticked.
-                        disabled={(Boolean(reason) && !checked) || (shown.captureOutputs.length === 1 && checked && shown.extraPayloads.length === 0)}
+                        disabled={Boolean(reason) && !checked}
                         onChange={() => toggleOutput(value)}
                         className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500"
                       />

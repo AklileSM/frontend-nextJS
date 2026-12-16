@@ -72,7 +72,7 @@ export default function RobotPage() {
   const [schedulesRefreshKey, setSchedulesRefreshKey] = useState(0);
   const [highlightScheduleId, setHighlightScheduleId] = useState<string | null>(null);
   const draftKind = useRef<RobotAssistantDraft['kind'] | null>(initialTab ? workspace.draft?.kind ?? null : null);
-  const [captureOutputs, setCaptureOutputs] = useState<CaptureOutput[]>(['image']);
+  const [captureOutputs, setCaptureOutputs] = useState<CaptureOutput[]>([]);
   const [extraPayloads, setExtraPayloads] = useState<PayloadSelection[]>([]);
   const [continueOnFailure, setContinueOnFailure] = useState(true);
   const [starting, startCapture] = useTransition();
@@ -124,17 +124,21 @@ export default function RobotPage() {
   const unavailable = useMemo(() => unavailableCaptures(selectedRobot), [selectedRobot]);
   const payloadCatalog = useMemo(() => extraPayloadsOf(selectedRobot), [selectedRobot]);
 
-  /* The route's capture choice follows the robot's payloads: an unplugged LiDAR drops the 3D
-   * scan, and if nothing chosen is left, the first type that still works is picked. */
+  /* The route starts with nothing to capture, so the robot only captures what was picked. A type
+   * that stops working (an unplugged LiDAR) is dropped, never swapped for another one. */
   useEffect(() => {
     setCaptureOutputs((current) => {
       const usable = current.filter((output) => !unavailable[output]);
-      if (usable.length === current.length) return current;
-      if (usable.length) return usable;
-      const fallback = (['image', 'pointcloud'] as CaptureOutput[]).find((output) => !unavailable[output]);
-      return fallback ? [fallback] : current;
+      return usable.length === current.length ? current : usable;
     });
   }, [unavailable]);
+
+  // The next route starts empty again: no stops and nothing to capture.
+  const clearRoute = useCallback(() => {
+    setSelectedIds([]);
+    setCaptureOutputs([]);
+    setExtraPayloads([]);
+  }, []);
 
   // While this page is open, the assistant's tab changes and drafts show here.
   useAssistantPage({
@@ -157,7 +161,7 @@ export default function RobotPage() {
         setScheduleDraft(null);
         setScheduleDraftHidden(false);
         // A route the chat selected goes away with the conversation; a started capture moves to Progress.
-        if (previousKind === 'route') setSelectedIds([]);
+        if (previousKind === 'route') clearRoute();
         return;
       }
       // Jump to the right tab once per conversation, so switching tabs by hand isn't undone each reply.
@@ -219,13 +223,13 @@ export default function RobotPage() {
       })
         .then((mission) => {
           toast.success(`Capture started, ${routeSummary(mission)}`);
-          setSelectedIds([]);
+          clearRoute();
           setTab('progress');
           return refresh();
         })
         .catch((err) => toast.error(err instanceof Error ? err.message : 'Could not start the capture'));
     });
-  }, [captureOutputs, continueOnFailure, extraPayloads, isConnected, projectSlug, refresh, robotId, selectedIds]);
+  }, [captureOutputs, clearRoute, continueOnFailure, extraPayloads, isConnected, projectSlug, refresh, robotId, selectedIds]);
 
   // Follow the robot into Progress when a capture starts, since that is the view that works.
   useEffect(() => {

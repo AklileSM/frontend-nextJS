@@ -162,18 +162,15 @@ export function RouteTab({
 
   const toggleOutput = useCallback((output: CaptureOutput) => {
     if (captureOutputs.includes(output)) {
-      // Something must be captured: the last 360 image/3D scan stays unless another payload is on.
-      if (captureOutputs.length === 1 && extraPayloads.length === 0) return;
       onCaptureOutputsChange(captureOutputs.filter((item) => item !== output));
       return;
     }
     onCaptureOutputsChange([...captureOutputs, output]);
-  }, [captureOutputs, extraPayloads.length, onCaptureOutputsChange]);
-  // Only when nothing at all works: the page already swaps a missing type for one that does.
-  const nothingChosen = captureOutputs.length === 0 && extraPayloads.length === 0;
+  }, [captureOutputs, onCaptureOutputsChange]);
+  const nothingChosen = extraPayloads.length === 0 && captureOutputs.every((output) => unavailableCaptures[output]);
   const nothingWorks =
-    captureOutputs.length > 0 && captureOutputs.every((output) => unavailableCaptures[output]) && extraPayloads.length === 0;
-  const captureBlocked = nothingChosen || nothingWorks || !extrasReady(payloadCatalog, extraPayloads);
+    CAPTURE_OUTPUT_OPTIONS.every((option) => unavailableCaptures[option.value]) && !payloadCatalog.some((payload) => payload.available);
+  const captureBlocked = nothingChosen || !extrasReady(payloadCatalog, extraPayloads);
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_minmax(300px,360px)]">
@@ -368,7 +365,11 @@ export function RouteTab({
               aria-haspopup="menu"
               aria-expanded={outputMenuOpen}
             >
-              <span>{captureOutputs.length ? formatCaptureOutputs(captureOutputs) : 'No 360 image or 3D scan'}</span>
+              <span className={nothingChosen ? 'text-ink-400' : undefined}>
+                {captureOutputs.length
+                  ? formatCaptureOutputs(captureOutputs)
+                  : extraPayloads.length ? 'No 360 image or 3D scan' : 'Choose what to capture'}
+              </span>
               <ChevronDown size={15} className={`text-ink-400 transition-transform ${outputMenuOpen ? 'rotate-180' : ''}`} />
             </button>
             {outputMenuOpen ? (
@@ -386,7 +387,7 @@ export function RouteTab({
                       <input
                         type="checkbox"
                         checked={checked}
-                        disabled={Boolean(reason) || (checked && captureOutputs.length === 1 && extraPayloads.length === 0)}
+                        disabled={Boolean(reason) && !checked}
                         onChange={() => toggleOutput(option.value)}
                         className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500 disabled:opacity-60"
                       />
@@ -429,7 +430,7 @@ export function RouteTab({
         </button>
         {captureBlocked && route.length > 0 ? (
           <p className="mt-2 text-center text-[12px] text-ink-500">
-            {nothingWorks
+            {nothingChosen && nothingWorks
               ? <>The robot can&apos;t capture anything right now.</>
               : nothingChosen ? 'Choose what to capture.' : 'Check the payloads above: one still needs a setting or is unplugged.'}
           </p>
