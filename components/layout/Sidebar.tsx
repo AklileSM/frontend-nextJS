@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, ChevronsLeft, ChevronsRight, Home, LayoutGrid, ShieldCheck } from 'lucide-react';
+import { Bot, ChevronsLeft, ChevronsRight, HardHat, Home, LayoutGrid, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSidebar } from './SidebarContext';
 import { MiniCalendar } from './MiniCalendar';
@@ -13,6 +13,7 @@ import type { ApiProject, ApiRoom } from '@/types/api';
 import { NavLink, SectionLabel } from './sidebar/NavAtoms';
 import { ProjectAccordion } from './sidebar/ProjectAccordion';
 import { UserFooter } from './sidebar/UserFooter';
+import { useSafetyAlerts } from '@/hooks/useSafetyAlerts';
 
 const PERSIST_KEY = 'sidebar.lastProjectSlug';
 
@@ -63,6 +64,7 @@ export function Sidebar() {
 
   const currentSlug = slugFromPath ?? slugFromQuery ?? slugFromRoom ?? lastSlug ?? null;
   const currentProject = currentSlug ? (projects?.find((p) => p.slug === currentSlug) ?? null) : null;
+  const safetyAlerts = useSafetyAlerts(currentProject?.id, currentProject?.slug);
   const currentRooms = currentProject && allRooms
     ? allRooms
         .filter((r) => r.project_id === currentProject.id)
@@ -152,6 +154,17 @@ export function Sidebar() {
             expanded={open}
             isActive={pathname === '/app/robots'}
           />
+
+          {currentProject ? (
+            <NavLink
+              href={`/app/projects/${currentProject.slug}/safety`}
+              icon={<HardHat size={14} />}
+              label="Safety"
+              expanded={open}
+              badge={safetyAlerts?.awaiting_review}
+              badgeTitle={safetyAlerts ? `${safetyAlerts.awaiting_review} waiting for review` : undefined}
+            />
+          ) : null}
 
           {/* Current project accordion â€” always shown */}
           <div data-tour="sidebar-project-accordion" className="mt-2">

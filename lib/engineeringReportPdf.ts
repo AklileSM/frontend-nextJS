@@ -33,6 +33,34 @@ export type PdfAnnotation = {
   attachmentDataUrl?: string | null;
 };
 
+export type PdfSafetyViolation = {
+  index: number;
+  missing: string;
+  reviewer: string | null;
+  reviewedAt: string | null;
+  note: string | null;
+  /** Pre-fetched data URL of the evidence crop (jsPDF.addImage is synchronous). */
+  evidenceDataUrl?: string | null;
+};
+
+export type PdfSafetySection = {
+  status: 'running' | 'done' | 'failed';
+  checkedAt: string;
+  people: number;
+  compliant: number;
+  awaiting: number;
+  notJudgeable: number;
+  missed: number;
+  viewsUnchecked: number;
+  violations: PdfSafetyViolation[];
+  caveats: string[];
+};
+
+/** The backend sends UTC times without an offset; read them as UTC, not local time. */
+function parseUtc(iso: string): Date {
+  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
+}
+
 export type FieldObservationPdfInput = {
   /** Main title under org line, e.g. "FIELD OBSERVATION REPORT" */
   documentTitle: string;
@@ -58,6 +86,9 @@ export type FieldObservationPdfInput = {
     annotations: PdfAnnotation[];
     /** The robot payload's readings for this record; omitted for manual uploads. */
     payloadData?: PdfPayloadSection | null;
+    /** The AI PPE safety check on this record (panoramas). Omitted when there is none. */
+    includeSafety?: boolean;
+    safety?: PdfSafetySection | null;
   };
   flags: FieldObservationFlags;
   /** PNG data URLs from canvas */
@@ -364,6 +395,111 @@ export function buildFieldObservationPdf(input: FieldObservationPdfInput): jsPDF
 
   if (input.sections.payloadData) {
     writePayloadSection({ writeSectionHeading, writeParagraph, metaRow }, String(sectionNo++), input.sections.payloadData);
+  }
+
+  const ppe = input.sections.includeSafety ? input.sections.safety : null;
+  if (ppe) {
+    writeSectionHeading(String(sectionNo++), 'PPE SAFETY CHECK (AI-ASSISTED)');
+    const when = parseUtc(ppe.checkedAt);
+    const whenText = Number.isNaN(when.getTime())
+      ? ppe.checkedAt
+      : when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    writeParagraph(
+      `An automated check for hard hats and hi-vis vests (${whenText}). ` +
+        'Only issues confirmed by a person are reported as violations.',
+      9,
+      'italic',
+    );
+    metaRow('People checked', String(ppe.people));
+    metaRow('Compliant', String(ppe.compliant));
+    metaRow('Confirmed violations', String(ppe.violations.length));
+    if (ppe.awaiting) metaRow('Awaiting review', String(ppe.awaiting));
+    if (ppe.notJudgeable) metaRow('Too small or hidden', String(ppe.notJudgeable));
+    if (ppe.missed) metaRow('Missed by the AI', String(ppe.missed));
+    if (ppe.viewsUnchecked) metaRow('Parts not checked', String(ppe.viewsUnchecked));
+    state.y += 2;
+
+    if (ppe.caveats.length) {
+      writeParagraph('This check does not cover everyone, so it does not mean everything is in order:', 10, 'bold');
+      for (const c of ppe.caveats) writeParagraph(`•  ${c}`, 10, 'normal');
+    } else if (ppe.violations.length === 0) {
+      writeParagraph('Every person found was checked and none had confirmed missing PPE.', 10, 'normal');
+    }
+
+    for (const v of ppe.violations) {
+      // Size the evidence first so the caption and its picture stay on one page.
+      let img: { w: number; h: number } | null = null;
+      if (v.evidenceDataUrl) {
+        try {
+          const props = doc.getImageProperties(v.evidenceDataUrl);
+          const ratio = props.width / props.height || 1;
+          img = { w: 45 * ratio, h: 45 };
+          if (img.w > CONTENT_W - 8) img = { w: CONTENT_W - 8, h: (CONTENT_W - 8) / ratio };
+        } catch {
+          img = null;
+        }
+      }
+      ensureSpace(BODY_LH * 2 + 4 + (img ? img.h + 4 : 0));
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(28);
+      doc.text(`#${v.index}`, PAGE.margin, state.y);
+      const meta = FLAG_PDF_META.safety;
+      doc.setFontSize(7);
+      const pillW = doc.getTextWidth(meta.label) + 3.6;
+      const pillX = PAGE.margin + 8;
+      const pillY = state.y - 3.1;
+      doc.setFillColor(meta.fill[0], meta.fill[1], meta.fill[2]);
+      doc.roundedRect(pillX, pillY, pillW, 3.6, 1, 1, 'F');
+      doc.setTextColor(255);
+      doc.text(meta.label, pillX + 1.8, pillY + 2.6);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(28);
+      const textX = pillX + pillW + 2;
+      const head = doc.splitTextToSize(v.missing, CONTENT_W - (textX - PAGE.margin));
+      doc.text(head[0] ?? '—', textX, state.y);
+      state.y += BODY_LH;
+      const reviewed = v.reviewedAt ? parseUtc(v.reviewedAt) : null;
+      const by = [
+        v.reviewer ? `Confirmed by ${v.reviewer}` : 'Confirmed by a reviewer',
+        reviewed && !Number.isNaN(reviewed.getTime())
+          ? reviewed.toLocaleDateString(undefined, { dateStyle: 'medium' })
+          : null,
+      ].filter(Boolean).join(', ');
+      const extra = [...head.slice(1), ...doc.splitTextToSize(
+        by + (v.note?.trim() ? `. Note: ${v.note.trim()}` : ''),
+        CONTENT_W - 8,
+      )];
+      doc.setFontSize(9);
+      doc.setTextColor(70);
+      for (const line of extra) {
+        ensureSpace(BODY_LH);
+        doc.text(line, PAGE.margin + 8, state.y);
+        state.y += BODY_LH;
+      }
+      doc.setFontSize(10);
+      doc.setTextColor(28);
+      if (v.evidenceDataUrl) {
+        try {
+          if (!img) throw new Error('unreadable image');
+          ensureSpace(img.h + 3);
+          doc.addImage(v.evidenceDataUrl, PAGE.margin + 8, state.y, img.w, img.h);
+          state.y += img.h + 4;
+        } catch {
+          ensureSpace(BODY_LH);
+          doc.setFont('helvetica', 'italic');
+          doc.setFontSize(9);
+          doc.setTextColor(90);
+          doc.text('(evidence image could not be embedded)', PAGE.margin + 8, state.y);
+          state.y += BODY_LH;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.setTextColor(28);
+        }
+      }
+      state.y += 3;
+    }
   }
 
   writeSectionHeading(String(sectionNo++), 'CLASSIFICATION SUMMARY');

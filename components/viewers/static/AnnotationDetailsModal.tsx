@@ -11,6 +11,7 @@
 import { Modal } from '@/components/ui/Modal';
 import type { ApiAnnotation } from '@/types/api';
 import { FLAG_META } from './annotationStyles';
+import { useAuthedImageUrl } from './useAuthedImageUrl';
 
 type Props = {
   annotation: ApiAnnotation | null;
@@ -38,6 +39,8 @@ export function AnnotationDetailsModal({
   onDelete,
   onJumpToLinked,
 }: Props) {
+  const attachment = useAuthedImageUrl(annotation?.attachment_url);
+
   if (!annotation || index < 0) {
     return (
       <Modal open={false} onClose={onClose}>
@@ -112,13 +115,19 @@ export function AnnotationDetailsModal({
             <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-300">
               Attachment
             </p>
-            <a href={annotation.attachment_url} target="_blank" rel="noopener noreferrer">
-              <img
-                src={annotation.attachment_url}
-                alt="Annotation attachment"
-                className="max-h-64 rounded-md border border-base-700 object-cover"
-              />
-            </a>
+            {attachment.src ? (
+              <a href={attachment.src} target="_blank" rel="noopener noreferrer">
+                <img
+                  src={attachment.src}
+                  alt="Annotation attachment"
+                  className="max-h-64 rounded-md border border-base-700 object-cover"
+                />
+              </a>
+            ) : (
+              <p className="text-[12px] text-ink-300">
+                {attachment.failed ? 'The attached image could not be loaded.' : 'Loading image…'}
+              </p>
+            )}
           </div>
         )}
       </div>

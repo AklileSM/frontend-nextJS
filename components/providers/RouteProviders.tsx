@@ -31,7 +31,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <ClientLogger />
         {children}
         {/* <FeedbackFab /> */}
-        <AppToaster />
+        {/* No <AppToaster /> here: the root layout's AuthPageProviders already mounts one for every
+            page, and a second one under /app showed every toast twice. */}
       </SelectedDateProvider>
     </AuthProvider>
   );

@@ -26,6 +26,7 @@ import type { CaptureOutput } from '../_lib/missions';
 import { captureModeFor, captureRobotMeta, extraPayloadsOf, extrasFromMeta, type PayloadSelection } from '../_lib/payloadOrder';
 import { scheduleProblem } from '../_lib/robotWords';
 import { PayloadPicker, extrasReady } from './PayloadPicker';
+import { SafetyCheckToggle } from './SafetyCheckToggle';
 
 const DAYS = [
   { value: 0, short: 'M', label: 'Monday' },
@@ -46,6 +47,8 @@ type FormState = {
   captureOutputs: CaptureOutput[];
   /** Payloads beyond the camera and LiDAR, with their capture settings (repeated every run). */
   extraPayloads: PayloadSelection[];
+  /** PPE safety check on every run's 360 images (robot_meta.safety_check). */
+  safetyCheck: boolean;
   continueOnFailure: boolean;
   busyPolicy: 'skip' | 'queue';
   autoConnect: boolean;
@@ -99,6 +102,7 @@ function emptyForm(): FormState {
     weekdays: DAYS.map((day) => day.value),
     captureOutputs: [], // Nothing is picked for the user.
     extraPayloads: [],
+    safetyCheck: false,
     continueOnFailure: true,
     busyPolicy: 'skip',
     autoConnect: true,
@@ -128,6 +132,8 @@ function formFromSchedule(schedule: ApiRobotMissionSchedule): FormState {
     weekdays: schedule.weekdays,
     captureOutputs: scheduleOutputs(schedule),
     extraPayloads: extrasFromMeta(schedule.robot_meta),
+    // Loaded so that saving an edit sends it back: robot_meta is replaced as a whole.
+    safetyCheck: schedule.robot_meta.safety_check === true,
     continueOnFailure: Boolean(schedule.retry_policy.continue_on_failure),
     busyPolicy: schedule.busy_policy,
     autoConnect: schedule.auto_connect,
@@ -297,7 +303,11 @@ export function SchedulesTab({
       weekdays: form.weekdays,
       capture_mode: captureModeFor(form.captureOutputs),
       retry_policy: { continue_on_failure: form.continueOnFailure },
-      robot_meta: captureRobotMeta(form.captureOutputs, form.extraPayloads),
+      robot_meta: {
+        ...captureRobotMeta(form.captureOutputs, form.extraPayloads),
+        // The check runs on the 360 image, so it is off when none is taken.
+        safety_check: form.safetyCheck && form.captureOutputs.includes('image'),
+      },
       busy_policy: form.busyPolicy,
       auto_connect: form.autoConnect,
       max_lateness_minutes: form.maxLatenessMinutes,
@@ -417,6 +427,7 @@ export function SchedulesTab({
                       <h3 className={`truncate text-[15px] font-medium ${schedule.enabled ? 'text-white' : 'text-ink-400'}`}>{schedule.name}</h3>
                       <p className="mt-2 text-[13px] text-ink-300">
                         {recurrenceLabel(schedule.weekdays)} at {schedule.local_time}
+                        {schedule.robot_meta.safety_check === true ? ' · with safety check' : ''}
                       </p>
                       <p className="mt-1 text-[12px] text-ink-400">{nextRunLabel(schedule)}</p>
                     </div>
@@ -609,6 +620,13 @@ export function SchedulesTab({
                 captureOutputs={shown.captureOutputs}
                 extraPayloads={shown.extraPayloads}
                 onChange={(captureOutputs, extraPayloads) => setForm((current) => ({ ...current, captureOutputs, extraPayloads }))}
+              />
+              <SafetyCheckToggle
+                checked={shown.safetyCheck}
+                onChange={(value) => setForm((current) => ({ ...current, safetyCheck: value }))}
+                photoSelected={shown.captureOutputs.includes('image')}
+                disabled={Boolean(assistantDraft)}
+                className="mt-3"
               />
             </div>
           </div>

@@ -14,6 +14,7 @@ import { MoreMenu } from '@/components/ui/MoreMenu';
 import type { ApiRobotCapturePoint, ApiRobotHomePose, ApiRobotMap, ApiRobotSummary } from '@/types/api';
 import { RobotMapSurface } from './RobotMapSurface';
 import type { Placement } from './RobotMapSurface';
+import { SafetyCheckToggle } from './SafetyCheckToggle';
 import { normalizedToMapPose } from '../_lib/robotMap';
 import type { CaptureOutput } from '../_lib/missions';
 import { captureChoices, extraPayloadsOf, type PayloadSelection } from '../_lib/payloadOrder';
@@ -36,6 +37,9 @@ type Props = {
   onCaptureChange: (outputs: CaptureOutput[], extraPayloads: PayloadSelection[]) => void;
   continueOnFailure: boolean;
   onContinueOnFailureChange: (value: boolean) => void;
+  /** PPE safety check on the 360 images of this trip (robot_meta.safety_check). */
+  safetyCheck: boolean;
+  onSafetyCheckChange: (value: boolean) => void;
   onStart: () => void;
   starting: boolean;
   connected: boolean;
@@ -57,6 +61,8 @@ export function RouteTab({
   onCaptureChange,
   continueOnFailure,
   onContinueOnFailureChange,
+  safetyCheck,
+  onSafetyCheckChange,
   onStart,
   starting,
   connected,
@@ -349,6 +355,12 @@ export function RouteTab({
             />
             Keep going if one stop fails
           </label>
+          <SafetyCheckToggle
+            checked={safetyCheck}
+            onChange={onSafetyCheckChange}
+            photoSelected={captureOutputs.includes('image')}
+            className="mt-3"
+          />
         </div>
 
         <button

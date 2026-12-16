@@ -98,6 +98,32 @@ export function getViewerContext(): ViewerContext | null {
   }
 }
 
+/** Open the panorama turned to one safety finding. One-shot: the viewer takes it once, so Back or a
+ * reload doesn't turn the view again. lon/lat are used when that finding isn't in the check the
+ * viewer shows (a newer check is running, or it was re-run). */
+export type ViewerFocus = { fileId: string; findingId: string; lon: number; lat: number };
+const FOCUS_KEY = 'a6.viewerFocus';
+
+export function setViewerFocus(focus: ViewerFocus): void {
+  try {
+    sessionStorage.setItem(FOCUS_KEY, JSON.stringify(focus));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function takeViewerFocus(fileId: string): ViewerFocus | null {
+  try {
+    const raw = sessionStorage.getItem(FOCUS_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(FOCUS_KEY);
+    const focus = JSON.parse(raw) as ViewerFocus;
+    return focus.fileId === fileId ? focus : null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearViewerContext(): void {
   try {
     const slug = localStorage.getItem(LATEST_KEY);

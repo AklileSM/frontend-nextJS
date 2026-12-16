@@ -16,6 +16,7 @@ import { Modal } from '@/components/ui/Modal';
 import type { ApiAnnotation } from '@/types/api';
 import { FLAG_META, FLAG_ORDER } from './annotationStyles';
 import type { AnnotationFormState } from './types';
+import { useAuthedImageUrl } from './useAuthedImageUrl';
 
 type Props = {
   form: AnnotationFormState | null;
@@ -36,6 +37,9 @@ export function AnnotationFormModal({
   onSave,
   onClose,
 }: Props) {
+  // The existing attachment needs the bearer token, so it is fetched, not linked.
+  const existingAttachment = useAuthedImageUrl(form?.existingAttachmentUrl);
+
   // Render nothing when no form is active — `Modal` itself guards `open`
   // but reading form.* below would crash, so the early return keeps the
   // JSX simple.
@@ -53,7 +57,7 @@ export function AnnotationFormModal({
   const previewSrc = form.newAttachment
     ? URL.createObjectURL(form.newAttachment)
     : showExisting
-      ? form.existingAttachmentUrl
+      ? existingAttachment.src
       : null;
 
   return (

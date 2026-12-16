@@ -30,12 +30,17 @@ export function NavLink({
   label,
   expanded,
   isActive,
+  badge,
+  badgeTitle,
 }: {
   href: string;
   icon: React.ReactNode;
   label: string;
   expanded: boolean;
   isActive?: boolean;
+  /** A count shown as a red pill (nothing when 0 or missing). */
+  badge?: number;
+  badgeTitle?: string;
 }) {
   const pathname = usePathname();
   const active = isActive ?? pathname === href;
@@ -52,8 +57,23 @@ export function NavLink({
           className="absolute inset-y-1 left-0 w-[2px] rounded-r-sm bg-amber-500"
         />
       )}
-      <span className="shrink-0 text-ink-300 group-hover:text-white">{icon}</span>
+      <span className="relative shrink-0 text-ink-300 group-hover:text-white">
+        {icon}
+        {badge && !expanded ? (
+          <span className="absolute -right-1.5 -top-1.5 hidden h-2 w-2 rounded-full bg-red-500 lg:block" title={badgeTitle} />
+        ) : null}
+      </span>
       <span className={expanded ? 'inline' : 'lg:hidden'}>{label}</span>
+      {badge ? (
+        <span
+          title={badgeTitle}
+          className={`ml-auto rounded-full bg-red-500 px-1.5 py-px font-mono text-[10px] font-medium text-white ${
+            expanded ? 'inline' : 'lg:hidden'
+          }`}
+        >
+          {badge > 99 ? '99+' : badge}
+        </span>
+      ) : null}
     </Link>
   );
 }

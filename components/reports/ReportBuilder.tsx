@@ -1,7 +1,7 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { getAccessToken } from '@/auth/authSession';
@@ -10,8 +10,11 @@ import {
   buildFieldObservationPdf,
   fieldObservationReportReference,
   type PdfAnnotation,
+  type PdfSafetySection,
 } from '@/lib/engineeringReportPdf';
 import { flagsFromObservationBooleans } from '@/lib/observationReportFlags';
+import { summariseSafetyCheck } from '@/lib/safetyReport';
+import type { SafetyCheck } from '@/services/api/safety';
 import { getFileAssetDetails } from '@/services/api/files';
 import { loadPayloadReportSection } from '@/lib/payloadReport';
 import {
@@ -28,6 +31,8 @@ type Props = {
   aiDescription: string;
   state: Record<string, unknown>;
   annotations?: ApiAnnotation[];
+  /** The latest AI PPE safety check on this record (panoramas); adds a safety section to the PDF. */
+  safetyCheck?: SafetyCheck | null;
 };
 
 function assessmentSubtitle(viewerKind: Props['viewerKind']): string {
@@ -124,7 +129,7 @@ function CheckboxField({
   );
 }
 
-export function ReportBuilder({ file, viewerKind, aiDescription, state, annotations = [] }: Props) {
+export function ReportBuilder({ file, viewerKind, aiDescription, state, annotations = [], safetyCheck = null }: Props) {
   const { user } = useAuth();
   const [manualObservations, setManualObservations] = useState('');
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -137,12 +142,36 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
   const [includeAnnotations, setIncludeAnnotations] = useState(true);
   const [includePayloadData, setIncludePayloadData] = useState(true);
   const [safetyConcern, setSafetyConcern] = useState(false);
+  const [includeSafety, setIncludeSafety] = useState(true);
   const [qualityConcern, setQualityConcern] = useState(false);
   const [scheduleDelayed, setScheduleDelayed] = useState(false);
 
+  // Tick "Safety concern" once per check when it found something confirmed or still open.
+  // Only once, so an author who unticks it is not overridden on the next poll.
+  const safetyPreselectedFor = useRef<string | null>(null);
+
   useEffect(() => {
     setDraftId(null);
+    // An automatic tick belongs to the previous panorama's check: don't carry it to this one.
+    if (safetyPreselectedFor.current) {
+      safetyPreselectedFor.current = null;
+      setSafetyConcern(false);
+    }
   }, [file.id]);
+
+  const safetySummary = useMemo(
+    () => (safetyCheck && safetyCheck.file_id === file.id ? summariseSafetyCheck(safetyCheck) : null),
+    [safetyCheck, file.id],
+  );
+
+  useEffect(() => {
+    if (!safetyCheck || !safetySummary) return;
+    if (safetyPreselectedFor.current === safetyCheck.id) return;
+    if (safetySummary.violations.length > 0 || safetySummary.awaiting > 0) {
+      safetyPreselectedFor.current = safetyCheck.id;
+      setSafetyConcern(true);
+    }
+  }, [safetyCheck, safetySummary, file.id]);
 
   const flags = useMemo(
     () => flagsFromObservationBooleans(safetyConcern, qualityConcern, scheduleDelayed),
@@ -181,6 +210,17 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
 
     const payloadData = includePayloadData ? await loadPayloadReportSection(file) : null;
 
+    let safety: PdfSafetySection | null = null;
+    if (includeSafety && safetySummary) {
+      const violations = await Promise.all(
+        safetySummary.violations.map(async (v) => ({
+          ...v,
+          evidenceDataUrl: v.evidenceUrl ? await fetchAttachmentAsDataUrl(v.evidenceUrl) : null,
+        })),
+      );
+      safety = { ...safetySummary, violations };
+    }
+
     const doc = buildFieldObservationPdf({
       documentTitle,
       assessmentMethodSubtitle: assessmentSubtitle(viewerKind),
@@ -203,6 +243,8 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
         annotationsHeading: 'Image annotations',
         annotations: enrichedAnnotations,
         payloadData,
+        includeSafety: safety !== null,
+        safety,
       },
       flags: {
         scheduleDelayed,
@@ -301,7 +343,8 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
     }
   };
 
-  const neitherSelected = !includeVisualAssessment && !includeEngineerComments && !includeAnnotations;
+  const neitherSelected = !includeVisualAssessment && !includeEngineerComments && !includeAnnotations
+    && !(includeSafety && safetySummary);
 
   return (
     <>
@@ -394,6 +437,22 @@ export function ReportBuilder({ file, viewerKind, aiDescription, state, annotati
               label="Payload data (readings and settings from the robot)"
             />
           ) : null}
+          {safetySummary && (
+            <CheckboxField
+              checked={includeSafety}
+              onChange={setIncludeSafety}
+              label={
+                <span>
+                  Safety check (hard hat and hi-vis)
+                  <span className="ml-1 text-ink-400">
+                    ({safetySummary.violations.length} confirmed
+                    {safetySummary.awaiting > 0 ? `, ${safetySummary.awaiting} awaiting review` : ''}
+                    {safetySummary.status !== 'done' ? safetySummary.status === 'running' ? ', still running' : ', did not finish' : ''})
+                  </span>
+                </span>
+              }
+            />
+          )}
           {neitherSelected && (
             <p className="text-[12px] text-amber-400">Select at least one section to publish.</p>
           )}

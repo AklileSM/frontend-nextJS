@@ -75,6 +75,7 @@ export default function RobotPage() {
   const [captureOutputs, setCaptureOutputs] = useState<CaptureOutput[]>([]);
   const [extraPayloads, setExtraPayloads] = useState<PayloadSelection[]>([]);
   const [continueOnFailure, setContinueOnFailure] = useState(true);
+  const [safetyCheck, setSafetyCheck] = useState(false);
   const [starting, startCapture] = useTransition();
   const [pending, setPending] = useState<{ type: 'cancel' | 'stop' | 'force-close' | 'delete'; mission: ApiRobotMission } | null>(null);
 
@@ -218,7 +219,11 @@ export default function RobotPage() {
         capture_mode: captureModeFor(captureOutputs),
         capture_date: todayIso(),
         retry_policy: { continue_on_failure: continueOnFailure },
-        robot_meta: captureRobotMeta(captureOutputs, extraPayloads),
+        robot_meta: {
+          ...captureRobotMeta(captureOutputs, extraPayloads),
+          // The check runs on the 360 image, so it is off when none is taken.
+          safety_check: safetyCheck && captureOutputs.includes('image'),
+        },
       })
         .then((mission) => {
           toast.success(`Capture started, ${routeSummary(mission)}`);
@@ -228,7 +233,7 @@ export default function RobotPage() {
         })
         .catch((err) => toast.error(err instanceof Error ? err.message : 'Could not start the capture'));
     });
-  }, [captureOutputs, clearRoute, continueOnFailure, extraPayloads, isConnected, projectSlug, refresh, robotId, selectedIds]);
+  }, [captureOutputs, clearRoute, continueOnFailure, extraPayloads, isConnected, projectSlug, refresh, robotId, safetyCheck, selectedIds]);
 
   // Follow the robot into Progress when a capture starts, since that is the view that works.
   useEffect(() => {
@@ -345,6 +350,8 @@ export default function RobotPage() {
             }}
             continueOnFailure={continueOnFailure}
             onContinueOnFailureChange={setContinueOnFailure}
+            safetyCheck={safetyCheck}
+            onSafetyCheckChange={setSafetyCheck}
             onStart={handleStart}
             starting={starting}
             connected={isConnected}

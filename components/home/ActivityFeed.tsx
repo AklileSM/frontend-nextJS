@@ -1,7 +1,7 @@
 'use client';
 
 import { formatDistanceToNow, parseISO } from 'date-fns';
-import { Box, Cpu, FileText, Film, FilePlus2, Image as ImageIcon, MapPin, UserMinus, UserPlus } from 'lucide-react';
+import { Box, Cpu, FileText, Film, FilePlus2, HardHat, Image as ImageIcon, MapPin, UserMinus, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { getProjectActivity } from '@/services/apiClient';
@@ -118,6 +118,22 @@ function renderActivity(row: ApiProjectActivityEntry): Rendering {
         verb: 'removed member',
         target: readStr(m, 'removed_username') ?? '',
         context: null,
+      };
+    case 'safety_check.start':
+    case 'safety_finding.confirmed':
+    case 'safety_finding.dismissed':
+    case 'safety_finding.missed':
+      return {
+        Icon: HardHat,
+        tint: 'text-amber-400',
+        verb: {
+          'safety_check.start': 'started a safety check on',
+          'safety_finding.confirmed': 'confirmed a safety issue on',
+          'safety_finding.dismissed': 'reviewed the safety check on',
+          'safety_finding.missed': 'marked a person the AI missed on',
+        }[row.action],
+        target: fileName || 'a file',
+        context: roomName || null,
       };
     default:
       return {
