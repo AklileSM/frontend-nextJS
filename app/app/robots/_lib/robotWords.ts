@@ -1,6 +1,7 @@
 /** The robot's own words (robot/payload_drivers, robot/payload_setup.py, robot/control-panel) in
  *  plain English. The original is only shown to administrators. */
 
+import { plainDeviceText } from '@/lib/deviceName';
 import { asSentence, isTechnical } from '@/lib/plainMessage';
 
 type Rule = [RegExp, string];
@@ -26,7 +27,7 @@ const DEVICE_FALLBACK = "The robot couldn't use this device. Check that it's plu
 
 /** Why a device can't be used, or what went wrong while trying it. */
 export function deviceProblem(raw: string | null | undefined, fallback = DEVICE_FALLBACK): string {
-  const text = raw?.trim();
+  const text = plainDeviceText(raw?.trim() ?? '');
   if (!text) return fallback;
   const size = /doesn't offer (\S+) .*so (\S+) was used/i.exec(text);
   if (size) return `The camera can't do ${size[1]} here, so ${size[2]} was used.`;
@@ -59,7 +60,8 @@ const QUALITY_STEPS: Rule[] = [
 ];
 
 /** A step the robot reports while it connects or captures. */
-export function stepWords(label: string): string {
+export function stepWords(raw: string): string {
+  const label = plainDeviceText(raw);
   const known = STEP_WORDS[label.trim()];
   if (known) return known;
   const quality = QUALITY_STEPS.find(([pattern]) => pattern.test(label));

@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Layers } from 'lucide-react';
 import type { ApiMeasurement, ApiMediaFile, ApiPayloadMount } from '@/types/api';
+import { deviceName } from '@/lib/deviceName';
 import { formatMeasurement } from '@/components/measurements/measurementLabels';
 
 type Props = {
@@ -62,7 +63,7 @@ export function overlayBoxes(mount: ApiPayloadMount) {
 }
 
 function layerLabel(file: ApiMediaFile): string {
-  return String(file.payload?.name || file.payload?.id || (file.type === 'image360' ? '360° photo' : 'Photo'));
+  return deviceName(String(file.payload?.name || file.payload?.id || (file.type === 'image360' ? '360 image' : 'Image')));
 }
 
 export function StopLayerView({ files, measurements }: Props) {

@@ -4,6 +4,7 @@ import { formatDistanceToNow, parseISO } from 'date-fns';
 import { Box, Cpu, FileText, Film, FilePlus2, HardHat, Image as ImageIcon, MapPin, UserMinus, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { deviceName } from '@/lib/deviceName';
 import { getProjectActivity } from '@/services/apiClient';
 import type { ApiProjectActivityEntry } from '@/types/api';
 
@@ -108,7 +109,7 @@ function renderActivity(row: ApiProjectActivityEntry): Rendering {
         Icon: Cpu,
         tint: row.action === 'robot.payload_save' ? 'text-emerald-400' : 'text-red-400',
         verb: row.action === 'robot.payload_save' ? 'set up the payload' : 'removed the payload',
-        target: readStr(m, 'payload_name') ?? '',
+        target: deviceName(readStr(m, 'payload_name') ?? ''),
         context: readStr(m, 'robot'),
       };
     case 'member.remove':

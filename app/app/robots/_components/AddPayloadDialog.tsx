@@ -38,6 +38,7 @@ import {
   type TestResult,
   type TopicEntry,
 } from '../_lib/payloadSetup';
+import { deviceName } from '@/lib/deviceName';
 import { deviceProblem } from '../_lib/robotWords';
 
 const INPUT =
@@ -131,10 +132,10 @@ function ChooseDevice({ found, isAdmin, onPick }: { found: ScanResult; isAdmin: 
             <FoundRow
               key={camera.path}
               icon={<Camera size={16} />}
-              title={camera.name}
+              title={deviceName(camera.name)}
               detail={camera.pick ? 'Takes images and video' : "The robot can't tell this camera apart from another one like it. Unplug the other one."}
               disabled={!camera.pick}
-              onPick={() => onPick({ driver: 'usb_camera', name: camera.name, ...camera.pick })}
+              onPick={() => onPick({ driver: 'usb_camera', name: deviceName(camera.name), ...camera.pick })}
             />
           ))}
           {!found.cameras.length ? <p className="text-[12px] text-ink-400">No new camera found. The 360 camera is already set up, so it isn&apos;t listed.</p> : null}

@@ -6,6 +6,7 @@
  *  one-line hook each. */
 
 import { formatMeasurement, measurementLabel } from '@/components/measurements/measurementLabels';
+import { deviceName } from '@/lib/deviceName';
 import { getCapture, getWaypointMeasurements } from '@/services/api/captures';
 import type { ApiMediaFile, ApiMeasurementThreshold } from '@/types/api';
 
@@ -93,7 +94,7 @@ export async function loadPayloadReportSection(file: ApiMediaFile): Promise<PdfP
   const settings = Object.entries(payload?.settings ?? {}).map(([k, v]) => `${humanise(k)}: ${String(v)}`);
   if (!payload && readings.length === 0) return null;
   return {
-    payloadName: payload ? payload.name || payload.model || humanise(payload.kind || payload.id || 'Payload') : null,
+    payloadName: payload ? deviceName(payload.name || payload.model || '') || humanise(payload.kind || payload.id || 'Payload') : null,
     settings,
     waypointName: capture.waypoint_name,
     capturedAt: capture.captured_at,

@@ -13,6 +13,7 @@ import type {
   ApiRobotTelemetry,
 } from '@/types/api';
 import { getAccessToken } from '@/auth/authSession';
+import { deviceName, plainDeviceText } from '@/lib/deviceName';
 import { API_BASE, apiFetch, getJson, parseApiError } from './core';
 
 export type ApiRobotMissionCreateRequest = {
@@ -75,8 +76,19 @@ export type ApiRobotMissionScheduleRequest = {
 
 export type ApiRobotMissionScheduleUpdateRequest = Partial<ApiRobotMissionScheduleRequest>;
 
-export function listRobots(): Promise<ApiRobotSummary[]> {
-  return getJson<ApiRobotSummary[]>('/robots');
+/** Device names are cleaned here, once, so every list and form shows the same short name. */
+export async function listRobots(): Promise<ApiRobotSummary[]> {
+  const robots = await getJson<ApiRobotSummary[]>('/robots');
+  const plain = (text: string | null) => (text ? plainDeviceText(text) : text);
+  return robots.map((robot) => ({
+    ...robot,
+    payloads: robot.payloads?.map((payload) => ({
+      ...payload,
+      name: deviceName(payload.name),
+      reason: plain(payload.reason),
+      outputs: payload.outputs.map((output) => ({ ...output, label: plainDeviceText(output.label) })),
+    })),
+  }));
 }
 
 export function getRobotStatus(robotId: string): Promise<ApiRobotPresence> {

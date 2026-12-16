@@ -1,4 +1,5 @@
 import type { ApiRobotMission, ApiRobotMissionStep, ApiRobotSummary } from '@/types/api';
+import { deviceName } from '@/lib/deviceName';
 import { parseUtcTimestamp } from './robotMap';
 import { deviceProblem, stepNote, stepWords } from './robotWords';
 
@@ -239,7 +240,7 @@ function stageLabel(event: Record<string, unknown>, label: string, payloadData: 
   const start = `${verb} `;
   const end = ` at ${place}`;
   if (!data || !label.startsWith(start) || !label.endsWith(end)) return null;
-  const device = label.slice(start.length, -end.length).trim();
+  const device = deviceName(label.slice(start.length, -end.length).trim());
   return device ? `${verb} ${data} from ${device} at ${place}` : null;
 }
 

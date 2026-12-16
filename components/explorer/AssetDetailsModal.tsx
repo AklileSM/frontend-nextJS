@@ -8,6 +8,7 @@ import { getCapture, stopHref } from '@/services/api/captures';
 import { AudioPlayer } from '@/components/captures/AudioPlayer';
 import { Modal } from '@/components/ui/Modal';
 import { formatMeasurement, measurementLabel } from '@/components/measurements/measurementLabels';
+import { deviceName } from '@/lib/deviceName';
 import { useAuth } from '@/context/AuthContext';
 import { DEFAULT_SHAPE_REGISTRY, opensInViewer } from '@/lib/shapes';
 import type { ApiFileAssetDetails, ApiMeasurement, ApiMediaFile } from '@/types/api';
@@ -453,7 +454,7 @@ function PayloadAndStop({ details, isAdmin }: { details: ApiFileAssetDetails; is
   }, [capture?.id, capture?.measurement_count]);
 
   if (!payload && !capture) return null;
-  const payloadName = payload ? String(payload.name ?? payload.model ?? payload.id ?? payload.kind ?? 'Unknown') : null;
+  const payloadName = payload ? deviceName(String(payload.name ?? payload.model ?? payload.id ?? payload.kind ?? 'Unknown')) : null;
   const notes = Array.isArray(payload?.capture_link_notes) ? (payload?.capture_link_notes as unknown[]).map(String) : [];
 
   return (

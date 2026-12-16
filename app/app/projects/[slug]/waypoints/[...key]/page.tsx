@@ -4,6 +4,7 @@
  *  with the alert lines, and every visit, each opening its robot stop. */
 
 import Link from 'next/link';
+import { deviceName } from '@/lib/deviceName';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, MapPin } from 'lucide-react';
@@ -84,7 +85,7 @@ export default function WaypointPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] text-white">{utc(visit.captured_at).toLocaleString()}</p>
                   <p className="truncate text-[11px] text-ink-500">
-                    {[visit.payload_names.join(', '), `${visit.file_count} file${visit.file_count === 1 ? '' : 's'}`,
+                    {[visit.payload_names.map(deviceName).join(', '), `${visit.file_count} file${visit.file_count === 1 ? '' : 's'}`,
                       `${visit.measurement_count} number${visit.measurement_count === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
                   </p>
                 </div>

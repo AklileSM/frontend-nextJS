@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { plainDeviceText } from '@/lib/deviceName';
 import { Mic, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react';
 import type { ApiProject, ApiRobotSummary } from '@/types/api';
 import type { AssistantMessage } from '../_hooks/useRobotAssistant';
@@ -266,7 +267,7 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
                 </div>
               ) : (
                 messages.map((message) => message.note ? (
-                  <p key={message.id} className="px-2 text-center text-[11px] text-ink-500">{message.text}</p>
+                  <p key={message.id} className="px-2 text-center text-[11px] text-ink-500">{plainDeviceText(message.text)}</p>
                 ) : (
                   <div key={message.id} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                     <div
@@ -278,7 +279,7 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
                             : 'border border-base-800 bg-base-950 text-ink-100'
                       }`}
                     >
-                      {message.text}
+                      {plainDeviceText(message.text)}
                     </div>
                   </div>
                 ))
@@ -358,7 +359,7 @@ export function AssistantLauncher({ messages, sending, onSend, onReset, disabled
             className="relative max-w-[min(280px,calc(100vw-2.5rem))] rounded-2xl rounded-br-sm border border-base-700 bg-base-900 py-2.5 pl-3.5 pr-8 text-[13px] leading-snug text-ink-100 shadow-xl shadow-black/40"
           >
             <button type="button" onClick={openChat} className="line-clamp-3 text-left">
-              {bubble}
+              {plainDeviceText(bubble ?? '')}
             </button>
             <button
               type="button"

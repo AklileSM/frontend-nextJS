@@ -15,6 +15,7 @@ import {
   Video,
   type LucideIcon,
 } from 'lucide-react';
+import { deviceName } from '@/lib/deviceName';
 import type { ApiMediaFile, ApiRoomMediaGroup, ApiShapeRegistry } from '@/types/api';
 
 export const CORE_GROUPS = ['images', 'videos', 'pointclouds', 'pdfs'] as const;
@@ -126,5 +127,6 @@ export function formatFileSize(bytes: number | null | undefined): string | null 
 export function payloadLabel(file: Pick<ApiMediaFile, 'payload'>): string | null {
   const p = file.payload;
   if (!p) return null;
-  return p.name || p.model || p.id || p.kind || null;
+  const name = p.name || p.model;
+  return (name ? deviceName(name) : null) || p.id || p.kind || null;
 }
