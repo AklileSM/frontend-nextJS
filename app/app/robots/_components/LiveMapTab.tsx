@@ -251,9 +251,9 @@ export function LiveMapTab({
   if (!robotMap) {
     return (
       <div className="rounded-2xl border border-dashed border-base-700 px-4 py-14 text-center">
-        <MapPin size={18} className="mx-auto text-ink-500" />
+        <MapPin size={18} className="mx-auto text-ink-400" />
         <p className="mt-2 text-[14px] text-ink-300">No map for this project yet.</p>
-        <p className="mt-1 text-[13px] text-ink-500">Add one under project settings → Setup.</p>
+        <p className="mt-1 text-[13px] text-ink-400">Add one under project settings → Setup.</p>
       </div>
     );
   }

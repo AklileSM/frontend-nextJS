@@ -39,10 +39,14 @@ html, body {
 }
 ::-webkit-scrollbar-thumb:hover { background: #3A424E; }
 
+/* Less motion for people who ask for it. The small "still working" signs (spinner, blinking dot,
+ * loading block) keep going: frozen, they look like the page has hung. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
+    transition-duration: 0.001ms !important;
+  }
+  *:not(.animate-spin, .animate-ping, .animate-pulse), *::before, *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
   }
 }

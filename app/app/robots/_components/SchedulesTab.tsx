@@ -11,20 +11,19 @@ import {
   updateRobotMissionSchedule,
 } from '@/services/apiClient';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { InfoHint } from '@/components/ui/InfoHint';
 import { Modal } from '@/components/ui/Modal';
 import type {
   ApiRobotCapturePoint,
   ApiRobotMissionSchedule,
-  ApiRobotPayload,
+  ApiRobotSummary,
 } from '@/types/api';
 import type {
   ApiRobotMissionScheduleRequest,
   ApiRobotMissionScheduleUpdateRequest,
 } from '@/services/api/robots';
 import type { RobotAssistantDraft } from '@/services/api/robotAssistant';
-import type { CaptureOutput, UnavailableCaptures } from '../_lib/missions';
-import { captureModeFor, captureRobotMeta, extrasFromMeta, type PayloadSelection } from '../_lib/payloadOrder';
+import type { CaptureOutput } from '../_lib/missions';
+import { captureModeFor, captureRobotMeta, extraPayloadsOf, extrasFromMeta, type PayloadSelection } from '../_lib/payloadOrder';
 import { PayloadPicker, extrasReady } from './PayloadPicker';
 
 const DAYS = [
@@ -56,10 +55,7 @@ type Props = {
   projectSlug: string;
   robotId: string;
   capturePoints: ApiRobotCapturePoint[];
-  /** Capture types the robot can't do right now, with the reason; they can't be picked. */
-  unavailableCaptures?: UnavailableCaptures;
-  /** Payloads beyond the camera and LiDAR, from the robot's manifests. */
-  payloadCatalog?: ApiRobotPayload[];
+  robot: ApiRobotSummary | null;
   onMissionQueued: () => void;
   /** A schedule the assistant is building in the chat: shown filling in, read-only. */
   assistantDraft?: Extract<RobotAssistantDraft, { kind: 'schedule' }> | null;
@@ -171,8 +167,7 @@ export function SchedulesTab({
   projectSlug,
   robotId,
   capturePoints,
-  unavailableCaptures = {},
-  payloadCatalog = [],
+  robot,
   onMissionQueued,
   assistantDraft = null,
   onAssistantDraftClose,
@@ -269,18 +264,6 @@ export function SchedulesTab({
     }));
   };
 
-  const toggleOutput = (output: CaptureOutput) => {
-    setForm((current) => {
-      const selected = current.captureOutputs.includes(output);
-      return {
-        ...current,
-        captureOutputs: selected
-          ? current.captureOutputs.filter((item) => item !== output)
-          : [...current.captureOutputs, output],
-      };
-    });
-  };
-
   const save = async () => {
     if (!form.name.trim()) {
       toast.error('Name the schedule');
@@ -298,7 +281,7 @@ export function SchedulesTab({
       toast.error('Choose what to capture');
       return;
     }
-    if (!extrasReady(payloadCatalog, form.extraPayloads)) {
+    if (!extrasReady(extraPayloadsOf(robot), form.extraPayloads)) {
       toast.error('Finish the settings for the other payloads');
       return;
     }
@@ -406,14 +389,14 @@ export function SchedulesTab({
 
         {!capturePoints.length ? (
           <div className="rounded-2xl border border-dashed border-base-700 px-5 py-12 text-center">
-            <CalendarClock size={20} className="mx-auto text-ink-500" />
+            <CalendarClock size={20} className="mx-auto text-ink-400" />
             <p className="mt-3 text-[14px] text-ink-300">Create capture points before scheduling a route.</p>
           </div>
         ) : schedules.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-base-700 px-5 py-12 text-center">
-            <CalendarClock size={20} className="mx-auto text-ink-500" />
+            <CalendarClock size={20} className="mx-auto text-ink-400" />
             <p className="mt-3 text-[14px] text-ink-300">No recurring schedules yet.</p>
-            <p className="mt-1 text-[13px] text-ink-500">For example: every day at 5:00 PM.</p>
+            <p className="mt-1 text-[13px] text-ink-400">For example: every day at 5:00 PM.</p>
           </div>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -430,22 +413,19 @@ export function SchedulesTab({
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${schedule.enabled ? 'bg-emerald-400' : 'bg-ink-600'}`} />
-                        <h3 className="truncate text-[15px] font-medium text-white">{schedule.name}</h3>
-                      </div>
+                      <h3 className={`truncate text-[15px] font-medium ${schedule.enabled ? 'text-white' : 'text-ink-400'}`}>{schedule.name}</h3>
                       <p className="mt-2 text-[13px] text-ink-300">
                         {recurrenceLabel(schedule.weekdays)} at {schedule.local_time}
                       </p>
-                      <p className="mt-1 text-[12px] text-ink-500">{nextRunLabel(schedule)}</p>
+                      <p className="mt-1 text-[12px] text-ink-400">{nextRunLabel(schedule)}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void toggleEnabled(schedule)}
                       className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
                         schedule.enabled
-                          ? 'border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10'
-                          : 'border-base-700 text-ink-400 hover:border-ink-500'
+                          ? 'border-base-600 text-ink-100 hover:border-ink-400'
+                          : 'border-base-700 text-ink-400 hover:border-ink-400'
                       }`}
                     >
                       {schedule.enabled ? 'Active' : 'Paused'}
@@ -455,7 +435,7 @@ export function SchedulesTab({
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">
                     {route.map((name, index) => (
                       <span key={`${schedule.id}-${index}`} className="inline-flex items-center gap-1.5 text-[12px] text-ink-300">
-                        {index > 0 ? <span className="text-ink-600">→</span> : null}
+                        {index > 0 ? <span className="text-ink-400">→</span> : null}
                         {name}
                       </span>
                     ))}
@@ -466,7 +446,7 @@ export function SchedulesTab({
                       {schedule.last_error}
                     </p>
                   ) : schedule.last_outcome ? (
-                    <p className="mt-3 text-[11px] uppercase tracking-wide text-ink-500">
+                    <p className="mt-3 text-[11px] uppercase tracking-wide text-ink-400">
                       Last result: {schedule.last_outcome.replaceAll('_', ' ')}
                     </p>
                   ) : null}
@@ -495,7 +475,7 @@ export function SchedulesTab({
                       type="button"
                       onClick={() => setDeleting(schedule)}
                       title="Delete schedule"
-                      className="ml-auto rounded-lg p-2 text-ink-500 transition hover:bg-red-950/40 hover:text-red-300"
+                      className="ml-auto rounded-lg p-2 text-ink-400 transition hover:bg-red-950/40 hover:text-red-300"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -549,7 +529,7 @@ export function SchedulesTab({
           <div className={glow('route')}>
             <div className="flex items-center justify-between">
               <span className="text-[12px] text-ink-300">Ordered route</span>
-              <span className="text-[11px] text-ink-500">{shown.capturePointIds.length} stops</span>
+              <span className="text-[11px] text-ink-400">{shown.capturePointIds.length} stops</span>
             </div>
             <div className="mt-2 max-h-44 space-y-1 overflow-y-auto rounded-xl border border-base-800 bg-base-950 p-2">
               {capturePoints.map((point) => {
@@ -564,7 +544,7 @@ export function SchedulesTab({
                     }`}
                   >
                     <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${
-                      stop >= 0 ? 'bg-amber-400 text-base-950' : 'border border-base-700 text-ink-500'
+                      stop >= 0 ? 'bg-amber-400 text-base-950' : 'border border-base-700 text-ink-400'
                     }`}>
                       {stop >= 0 ? stop + 1 : ''}
                     </span>
@@ -610,7 +590,7 @@ export function SchedulesTab({
                     className={`rounded-lg border py-2 text-[12px] transition ${
                       selected
                         ? 'border-amber-500/50 bg-amber-500/10 text-amber-200'
-                        : 'border-base-700 text-ink-500 hover:border-ink-500'
+                        : 'border-base-700 text-ink-400 hover:border-ink-400'
                     }`}
                   >
                     {day.short}
@@ -620,61 +600,31 @@ export function SchedulesTab({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className={glow('capture')}>
-              <span className="text-[12px] text-ink-300">Capture</span>
-              <div className="mt-2 space-y-2">
-                {([
-                  ['image', '360 image'],
-                  ['pointcloud', '3D scan'],
-                ] as Array<[CaptureOutput, string]>).map(([value, label]) => {
-                  const checked = shown.captureOutputs.includes(value);
-                  const reason = unavailableCaptures[value];
-                  return (
-                    <label
-                      key={value}
-                      className={`flex items-center gap-2.5 text-[13px] ${reason ? 'text-ink-500' : 'text-ink-200'}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        // An unavailable type already on a schedule can still be unticked.
-                        disabled={Boolean(reason) && !checked}
-                        onChange={() => toggleOutput(value)}
-                        className="h-4 w-4 rounded border-base-700 bg-base-950 text-amber-500"
-                      />
-                      {label}
-                      {reason ? (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-500">
-                          unavailable <InfoHint text={reason} />
-                        </span>
-                      ) : null}
-                    </label>
-                  );
-                })}
-              </div>
-              {!assistantDraft ? (
-                <PayloadPicker
-                  payloads={payloadCatalog}
-                  value={form.extraPayloads}
-                  onChange={(extraPayloads) => setForm((current) => ({ ...current, extraPayloads }))}
-                />
-              ) : null}
+          <div className={glow('capture')}>
+            <span className="text-[12px] text-ink-300">What to capture</span>
+            <div className="mt-2">
+              <PayloadPicker
+                robot={robot}
+                captureOutputs={shown.captureOutputs}
+                extraPayloads={shown.extraPayloads}
+                onChange={(captureOutputs, extraPayloads) => setForm((current) => ({ ...current, captureOutputs, extraPayloads }))}
+              />
             </div>
-            <div>
-              <span className="text-[12px] text-ink-300">If robot is busy</span>
-              <select
-                value={shown.busyPolicy}
-                onChange={(event) => setForm((current) => ({
-                  ...current,
-                  busyPolicy: event.target.value as 'skip' | 'queue',
-                }))}
-                className="mt-2 w-full rounded-xl border border-base-700 bg-base-950 px-3 py-2.5 text-[13px] text-white outline-none focus:border-amber-500"
-              >
-                <option value="skip">Skip this occurrence</option>
-                <option value="queue">Add it to the queue</option>
-              </select>
-            </div>
+          </div>
+
+          <div>
+            <span className="text-[12px] text-ink-300">If robot is busy</span>
+            <select
+              value={shown.busyPolicy}
+              onChange={(event) => setForm((current) => ({
+                ...current,
+                busyPolicy: event.target.value as 'skip' | 'queue',
+              }))}
+              className="mt-2 w-full rounded-xl border border-base-700 bg-base-950 px-3 py-2.5 text-[13px] text-white outline-none focus:border-amber-500"
+            >
+              <option value="skip">Skip this occurrence</option>
+              <option value="queue">Add it to the queue</option>
+            </select>
           </div>
 
           <div className="space-y-2.5 rounded-xl border border-base-800 bg-base-950 p-3">

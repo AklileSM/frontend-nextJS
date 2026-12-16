@@ -14,6 +14,10 @@ type Rule = { tokens: string[]; message: string };
 // string wins, so put narrow categories above broad ones.
 const RULES: Rule[] = [
   {
+    tokens: ['could not reach the control panel'],
+    message: "The robot couldn't reach its control laptop. Check that the laptop is on and connected.",
+  },
+  {
     tokens: ['ffmpeg', 'insta360', 'camera', 'panorama', '/dev/video', 'v4l', 'gstreamer', 'sdk'],
     message: "Couldn't take the photo, the camera didn't respond.",
   },

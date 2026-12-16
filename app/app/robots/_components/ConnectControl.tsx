@@ -24,8 +24,8 @@ type Props = {
 };
 
 /**
- * The one-click "Connect robot" control. The button alone carries the state — Connect when idle,
- * a spinner-with-Cancel while working, Disconnect once up — so there is no separate status chip.
+ * The one-click "Connect robot" control, inside the robot card. The button carries the state —
+ * Connect when idle, Disconnect once up — and while working it shows the current step and Cancel.
  * A confirmed failure surfaces in a small modal offering Try again / Cancel; a slow command stays
  * in progress and exposes retry inline without interrupting the operator. Success is silent, the
  * button just flips to Disconnect. The progress tree stays inline under "Show details".
@@ -71,22 +71,29 @@ export function ConnectControl({
   // A new command means a fresh terminal result to show.
   useEffect(() => setDismissed(false), [command?.id]);
 
+  // What is happening right now, from the robot's own steps ("Starting navigation").
+  const currentStep = view.busy ? [...events].reverse().find((event) => event.status === 'running')?.label : null;
+  const busyLabel = currentStep ?? (view.busy ? view.label : connected ? 'Disconnecting…' : 'Connecting…');
+
   const failureMessage = friendlyError(command?.detail) ?? 'The robot could not be connected.';
 
   if (!robotId) return null;
 
   return (
-    <div className="rounded-2xl border border-base-800 bg-base-900/60 p-3">
+    <>
       <div className="flex flex-wrap items-center gap-3">
         {busy ? (
           <>
+            <span role="status" className="inline-flex max-w-[260px] items-center gap-2 text-[13px] text-amber-100">
+              <Loader2 size={15} className="shrink-0 animate-spin text-amber-300" />
+              <span className="truncate" title={busyLabel}>{busyLabel}</span>
+            </span>
             <button
               type="button"
               onClick={onCancel}
               className="inline-flex items-center gap-2 rounded-xl border border-base-700 px-4 py-2.5 text-[13px] font-medium text-ink-100 transition hover:border-ink-400"
             >
-              <Loader2 size={15} className="animate-spin text-amber-300" />
-              Cancel attempt
+              Cancel
             </button>
             {timedOut ? (
               <button
@@ -124,17 +131,17 @@ export function ConnectControl({
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
-            className="ml-auto text-[12px] text-ink-400 underline decoration-dotted underline-offset-2 transition hover:text-ink-200"
+            className="text-[12px] text-ink-400 underline decoration-dotted underline-offset-2 transition hover:text-ink-200"
           >
             {open ? 'Hide details' : 'Show details'}
           </button>
         ) : null}
       </div>
 
-      {error ? <p className="mt-2 text-[12px] text-red-200">{error}</p> : null}
+      {error ? <p className="basis-full text-[12px] text-red-200">{error}</p> : null}
 
       {open && events.length > 0 ? (
-        <div className="mt-3 rounded-xl border border-base-800 bg-base-950/60 px-3 py-3">
+        <div className="basis-full rounded-xl border border-base-800 bg-base-950/60 px-3 py-3">
           <ProgressTimeline events={events} />
         </div>
       ) : null}
@@ -171,6 +178,6 @@ export function ConnectControl({
       >
         <p className="text-[13px] text-ink-200">{failureMessage}</p>
       </Modal>
-    </div>
+    </>
   );
 }

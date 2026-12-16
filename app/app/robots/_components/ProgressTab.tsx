@@ -3,11 +3,11 @@
 import { Loader2, XCircle } from 'lucide-react';
 import type { ApiRobotMission } from '@/types/api';
 import {
-  activeStepSummary,
   canCancelMission,
   canForceCloseMission,
   canStopMission,
   formatMissionTime,
+  missionHeadline,
   missionProgressEvents,
   routeSummary,
   scheduleNameOf,
@@ -30,13 +30,13 @@ export function ProgressTab({ mission, onCancel, onStop, onForceClose }: Props) 
     return (
       <div className="rounded-2xl border border-dashed border-base-700 px-4 py-14 text-center">
         <p className="text-[14px] text-ink-300">No capture running.</p>
-        <p className="mt-1 text-[13px] text-ink-500">Build a route and start one to watch its progress here.</p>
+        <p className="mt-1 text-[13px] text-ink-400">Build a route and start one to watch its progress here.</p>
       </div>
     );
   }
 
   const events = missionProgressEvents(mission);
-  const summary = activeStepSummary(mission);
+  const headline = missionHeadline(mission);
   const scheduleName = scheduleNameOf(mission);
 
   return (
@@ -79,10 +79,11 @@ export function ProgressTab({ mission, onCancel, onStop, onForceClose }: Props) 
         ) : null}
       </div>
 
-      {summary ? (
+      {headline ? (
         <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-amber-500/25 bg-amber-500/5 px-4 py-3">
           <Loader2 size={14} className="shrink-0 animate-spin text-amber-300" />
-          <p className="text-[14px] text-amber-100">{summary}</p>
+          <p className="min-w-0 flex-1 text-[14px] text-amber-100">{headline.text}</p>
+          {headline.stop ? <p className="shrink-0 text-[12px] text-amber-200/80">{headline.stop}</p> : null}
         </div>
       ) : null}
 

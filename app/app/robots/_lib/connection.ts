@@ -24,7 +24,7 @@ export function isCommandActive(command: ApiRobotCommand | null): boolean {
 
 export function deriveConnection(command: ApiRobotCommand | null): ConnectionView {
   if (!command) {
-    return { connection: 'disconnected', busy: false, label: 'Not connected', tone: NEUTRAL, dot: 'bg-ink-500' };
+    return { connection: 'disconnected', busy: false, label: 'Not connected', tone: NEUTRAL, dot: 'bg-base-500' };
   }
 
   if (isCommandActive(command)) {
@@ -42,12 +42,12 @@ export function deriveConnection(command: ApiRobotCommand | null): ConnectionVie
     if (command.kind === 'connect') {
       return { connection: 'connected', busy: false, label: 'Connected', tone: EMERALD, dot: 'bg-emerald-400' };
     }
-    return { connection: 'disconnected', busy: false, label: 'Not connected', tone: NEUTRAL, dot: 'bg-ink-500' };
+    return { connection: 'disconnected', busy: false, label: 'Not connected', tone: NEUTRAL, dot: 'bg-base-500' };
   }
 
   // Cancelled is a clean "not connected", not a failure.
   if (command.status === 'cancelled') {
-    return { connection: 'disconnected', busy: false, label: 'Not connected', tone: NEUTRAL, dot: 'bg-ink-500' };
+    return { connection: 'disconnected', busy: false, label: 'Not connected', tone: NEUTRAL, dot: 'bg-base-500' };
   }
 
   // Failed: the stack is not usable.
@@ -56,7 +56,7 @@ export function deriveConnection(command: ApiRobotCommand | null): ConnectionVie
     busy: false,
     label: command.kind === 'connect' ? 'Connection failed' : 'Not connected',
     tone: command.kind === 'connect' ? RED : NEUTRAL,
-    dot: command.kind === 'connect' ? 'bg-red-400' : 'bg-ink-500',
+    dot: command.kind === 'connect' ? 'bg-red-400' : 'bg-base-500',
   };
 }
 

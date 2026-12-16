@@ -26,6 +26,8 @@ export type MissionProgressEvent = {
   status: MissionProgressStatus;
   detail?: string | null;
   at?: string;
+  /** The stop it belongs to, counted from 1. */
+  stop?: number;
 };
 
 export function isActiveMissionStatus(status: string): boolean {
@@ -84,22 +86,22 @@ export function routeSummary(mission: ApiRobotMission, max = 2): string {
   return `${names.slice(0, max).join(', ')} +${names.length - max} more`;
 }
 
-/** Where the robot is up to, in words. Null when the capture is not running. */
-export function activeStepSummary(mission: ApiRobotMission): string | null {
+/** What the robot is doing now, and at which stop. Null when the capture is not running. Read from
+ *  the robot's live progress: the mission's own steps are only updated when it ends. */
+export function missionHeadline(mission: ApiRobotMission): { text: string; stop: string | null } | null {
   if (!isActiveMissionStatus(mission.status)) return null;
-  if (mission.status === 'cancel_requested') return 'Cancellation requested…';
-  if (mission.status === 'cancelling') return 'Stopping current navigation…';
-  if (mission.status === 'returning_to_start') return 'Returning to start position…';
-  if (mission.status === 'stop_requested') return 'Stopping at the current position…';
-  const steps = orderedSteps(mission);
-  if (steps.length === 0) return 'Starting';
-  const runningIndex = steps.findIndex((step) => step.status === 'running');
-  if (runningIndex >= 0) {
-    return `Capturing ${steps[runningIndex].waypoint_name} · ${runningIndex + 1} of ${steps.length}`;
-  }
-  const done = steps.filter((step) => step.status === 'succeeded').length;
-  if (done === 0) return `Starting · 0 of ${steps.length}`;
-  return `${done} of ${steps.length} captured`;
+  if (mission.status === 'cancel_requested') return { text: 'Cancellation requested…', stop: null };
+  if (mission.status === 'cancelling') return { text: 'Stopping current navigation…', stop: null };
+  if (mission.status === 'returning_to_start') return { text: 'Returning to start position…', stop: null };
+  if (mission.status === 'stop_requested') return { text: 'Stopping at the current position…', stop: null };
+  if (mission.status !== 'running') return { text: 'Waiting for the robot to start', stop: null };
+  const events = missionProgressEvents(mission).reverse();
+  const now = events.find((event) => event.status === 'running');
+  const stop = (now ?? events.find((event) => event.stop))?.stop;
+  return {
+    text: now?.label ?? (stop ? 'Getting ready for the next step' : 'Getting ready to drive'),
+    stop: stop ? `Stop ${stop} of ${Math.max(stop, mission.steps.length)}` : null,
+  };
 }
 
 /* Mission timestamps are naive UTC (the API strips tzinfo), so they must be parsed as UTC
@@ -173,7 +175,7 @@ function payloadDataOf(mission: ApiRobotMission): Map<string, string> {
   return result;
 }
 
-function joinWords(words: string[]): string {
+export function joinWords(words: string[]): string {
   return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
@@ -256,6 +258,7 @@ function normalizeProgressEvent(value: unknown, index: number, payloadData = NO_
     status: normalizeProgressStatus(value.status),
     detail,
     at,
+    stop: typeof value.waypoint_index === 'number' ? value.waypoint_index : undefined,
   };
 }
 
@@ -275,7 +278,7 @@ const STEP_STATUS_LABEL: Record<MissionProgressStatus, string> = {
 };
 
 function stepsAsProgressEvents(mission: ApiRobotMission): MissionProgressEvent[] {
-  return orderedSteps(mission).map((step) => {
+  return orderedSteps(mission).map((step, index) => {
     const status = normalizeProgressStatus(step.status);
     return {
       id: `step:${step.id}`,
@@ -284,6 +287,7 @@ function stepsAsProgressEvents(mission: ApiRobotMission): MissionProgressEvent[]
       /* navigation_result is robot-internal; only a real error is worth showing. */
       detail: step.error_message,
       at: step.completed_at ?? step.started_at ?? undefined,
+      stop: index + 1,
     };
   });
 }

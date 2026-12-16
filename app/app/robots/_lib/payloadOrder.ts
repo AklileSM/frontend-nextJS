@@ -7,7 +7,7 @@
  *  one, so robots without drivers see no change. */
 
 import type { ApiRobotPayload, ApiRobotPayloadSetting, ApiRobotSummary } from '@/types/api';
-import type { CaptureOutput } from './missions';
+import { formatCaptureOutputs, unavailableCaptures, type CaptureOutput } from './missions';
 
 export type SettingValue = string | number | boolean;
 
@@ -52,6 +52,69 @@ export function defaultSelection(payload: ApiRobotPayload): PayloadSelection {
     }
   }
   return { id: payload.id, outputs: payload.outputs.map((o) => o.id), settings };
+}
+
+/** One thing the robot can capture: a kind of data and the device it comes from. */
+export type CaptureChoice = {
+  key: string;
+  /** "360 image", "3D scan", "Image", "Video", "CO2 readings" */
+  label: string;
+  device: string;
+  payloadId: string;
+  outputId: string;
+  /** Set when it is ordered through `capture_outputs` instead of `robot_meta.payloads`. */
+  builtIn?: CaptureOutput;
+  hasViewer: boolean;
+  /** Why it can't be captured now; null when it can. */
+  reason: string | null;
+};
+
+/** "Realsense photo" from the Realsense is an "Image": the device is named next to it, and the
+ *  mission steps say "image" too. */
+function dataLabel(payload: ApiRobotPayload, label: string): string {
+  const own = label.toLowerCase().startsWith(`${payload.name.toLowerCase()} `) ? label.slice(payload.name.length + 1) : label;
+  const data = own.trim().toLowerCase() === 'photo' ? 'image' : own.trim();
+  return data.charAt(0).toUpperCase() + data.slice(1);
+}
+
+/** Everything the robot's payloads can capture, as one flat list for the order forms. */
+export function captureChoices(robot: ApiRobotSummary | null | undefined): CaptureChoice[] {
+  const unavailable = unavailableCaptures(robot);
+  const builtIn = (output: CaptureOutput, payloadId: string, device: string): CaptureChoice => ({
+    key: `${payloadId}:${output}`,
+    label: formatCaptureOutputs([output]),
+    device,
+    payloadId,
+    outputId: output,
+    builtIn: output,
+    hasViewer: true,
+    reason: unavailable[output] ?? null,
+  });
+  const choices = (robot?.payloads ?? []).flatMap((payload) => payload.outputs.map((output): CaptureChoice => (
+    BUILT_IN_OUTPUTS[payload.id] === output.id
+      ? builtIn(output.id as CaptureOutput, payload.id, payload.name)
+      : {
+        key: `${payload.id}:${output.id}`,
+        label: dataLabel(payload, output.label),
+        device: payload.name,
+        payloadId: payload.id,
+        outputId: output.id,
+        hasViewer: output.has_viewer,
+        reason: payload.available ? null : payload.reason || 'Not available on the robot right now.',
+      }
+  )));
+  // A robot that doesn't list its payloads still has these two.
+  const missing = ([['image', 'camera', '360 camera'], ['pointcloud', 'lidar', 'LiDAR']] as const)
+    .filter(([output]) => !choices.some((c) => c.builtIn === output))
+    .map(([output, id, device]) => builtIn(output, id, device));
+  return [...missing, ...choices];
+}
+
+/** "Video length 10 s", "Resolution 1280x720" */
+export function settingSummary(setting: ApiRobotPayloadSetting, value: SettingValue | undefined): string {
+  if (setting.type === 'boolean') return `${setting.label} ${value ? 'on' : 'off'}`;
+  const text = setting.options?.find((o) => o.value === String(value))?.label ?? (value === undefined ? 'default' : String(value));
+  return `${setting.label} ${text}${setting.unit && value !== undefined ? ` ${setting.unit}` : ''}`;
 }
 
 /** Settings that apply to the chosen outputs. */

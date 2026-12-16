@@ -52,7 +52,7 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
     <label className="block">
       <span className="text-[12px] text-ink-300">{label}</span>
       {children}
-      {hint ? <span className="mt-0.5 block text-[11px] text-ink-500">{hint}</span> : null}
+      {hint ? <span className="mt-0.5 block text-[11px] text-ink-400">{hint}</span> : null}
     </label>
   );
 }
@@ -90,7 +90,7 @@ function FoundRow({ icon, title, detail, onPick, disabled }: {
       <span className="text-ink-400">{icon}</span>
       <span className="min-w-0">
         <span className="block truncate text-[13px] text-white">{title}</span>
-        <span className="block break-words text-[11px] text-ink-500">{detail}</span>
+        <span className="block break-words text-[11px] text-ink-400">{detail}</span>
       </span>
     </button>
   );
@@ -112,7 +112,7 @@ function ChooseDevice({ found, onPick }: { found: ScanResult; onPick: (entry: De
               onPick={() => onPick({ driver: 'usb_camera', name: camera.name, ...camera.pick })}
             />
           ))}
-          {!found.cameras.length ? <p className="text-[12px] text-ink-500">No USB camera found. The 360 camera is already set up, so it isn&apos;t listed.</p> : null}
+          {!found.cameras.length ? <p className="text-[12px] text-ink-400">No USB camera found. The 360 camera is already set up, so it isn&apos;t listed.</p> : null}
         </div>
       </section>
       <section>
@@ -128,8 +128,8 @@ function ChooseDevice({ found, onPick }: { found: ScanResult; onPick: (entry: De
             />
           ))}
           {found.serial.length ? (
-            <p className="text-[11px] text-ink-500">Pick only the sensor you plugged in: the robot&apos;s own parts can be in this list too.</p>
-          ) : <p className="text-[12px] text-ink-500">No serial device found.</p>}
+            <p className="text-[11px] text-ink-400">Pick only the sensor you plugged in: the robot&apos;s own parts can be in this list too.</p>
+          ) : <p className="text-[12px] text-ink-400">No serial device found.</p>}
         </div>
       </section>
       <section>
@@ -150,7 +150,7 @@ function ChooseDevice({ found, onPick }: { found: ScanResult; onPick: (entry: De
           />
         </div>
       </section>
-      <p className="text-[12px] text-ink-500">
+      <p className="text-[12px] text-ink-400">
         Can&apos;t see it? Plug it in, switch it on and press Look again. A device that only works with its maker&apos;s own
         software needs that software on the robot first.
       </p>
@@ -192,7 +192,7 @@ function SerialEditor({ entry, onChange, onListen, listening }: EditorProps & {
           {listening ? <Loader2 size={13} className="animate-spin" /> : <Radio size={13} />} Listen to it
         </button>
       </div>
-      <p className="text-[11px] text-ink-500">The speed is in the sensor&apos;s manual; 9600 and 115200 are the most common.</p>
+      <p className="text-[11px] text-ink-400">The speed is in the sensor&apos;s manual; 9600 and 115200 are the most common.</p>
       {heard ? (
         heard.lines.length ? (
           <div>
@@ -216,7 +216,7 @@ function SerialEditor({ entry, onChange, onListen, listening }: EditorProps & {
                         }
                         className="h-3.5 w-3.5 rounded border-base-700 bg-base-950 text-amber-500"
                       />
-                      {item.field ?? `Value ${item.column}`} <span className="text-ink-500">(now {item.example})</span>
+                      {item.field ?? `Value ${item.column}`} <span className="text-ink-400">(now {item.example})</span>
                     </label>
                   ))}
                 </div>
@@ -271,10 +271,10 @@ function TopicEditor({ entry, onChange, topics }: EditorProps & { topics: FoundT
               }
               className="h-3.5 w-3.5 rounded border-base-700 bg-base-950 text-amber-500"
             />
-            <span className="break-all">{topic.topic}</span> <span className="ml-auto shrink-0 text-[11px] text-ink-500">{topic.type.split('/').pop()}</span>
+            <span className="break-all">{topic.topic}</span> <span className="ml-auto shrink-0 text-[11px] text-ink-400">{topic.type.split('/').pop()}</span>
           </label>
         ))}
-        {!shown.length ? <p className="text-[12px] text-ink-500">No topic fits.</p> : null}
+        {!shown.length ? <p className="text-[12px] text-ink-400">No topic fits.</p> : null}
       </div>
       {chosen.map((item) => {
         const update = (change: Partial<TopicEntry>) => setTopics(chosen.map((c) => (c.topic === item.topic ? { ...c, ...change } : c)));
@@ -349,7 +349,7 @@ function FolderEditor({ entry, onChange, found }: EditorProps & { found: ScanRes
               </select>
             </Field>
             <Field label="Call them"><input value={rule.label ?? ''} onChange={(e) => update({ label: e.target.value })} placeholder="radar picture" className={INPUT} /></Field>
-            <button type="button" aria-label="Remove this line" disabled={files.length === 1} onClick={() => setFiles(files.filter((_, i) => i !== index))} className="mb-1.5 text-ink-500 hover:text-red-300 disabled:opacity-30"><Trash2 size={14} /></button>
+            <button type="button" aria-label="Remove this line" disabled={files.length === 1} onClick={() => setFiles(files.filter((_, i) => i !== index))} className="mb-1.5 text-ink-400 hover:text-red-300 disabled:opacity-30"><Trash2 size={14} /></button>
           </div>
         );
       })}
@@ -385,7 +385,7 @@ function MountEditor({ entry, onChange }: EditorProps) {
               </Field>
             ))}
           </div>
-          <p className="mt-1 text-[11px] text-ink-500">The view is in the device&apos;s data sheet. Turn and tilt are measured from the 360 camera&apos;s front; use minus for right and down.</p>
+          <p className="mt-1 text-[11px] text-ink-400">The view is in the device&apos;s data sheet. Turn and tilt are measured from the 360 camera&apos;s front; use minus for right and down.</p>
         </>
       ) : null}
     </div>
@@ -431,7 +431,7 @@ function TestOutcome({ result }: { result: TestResult }) {
         </figure>
       ))}
       {result.warnings.map((warning) => <Problem key={warning} text={warning} />)}
-      <p className="text-[11px] text-ink-500">Only a test: nothing was stored.</p>
+      <p className="text-[11px] text-ink-400">Only a test: nothing was stored.</p>
     </section>
   );
 }
@@ -578,7 +578,7 @@ export function AddPayloadDialog({ robotId, projectId, changeId, onClose, onSave
           <p className="flex items-center gap-2 text-[13px] text-ink-300"><Loader2 size={15} className="animate-spin text-amber-400" /> The robot is trying it…</p>
         ) : null}
         {tested ? <TestOutcome result={tested} /> : null}
-        {entry && incomplete && !working ? <p className="text-[12px] text-ink-500">{incomplete}</p> : null}
+        {entry && incomplete && !working ? <p className="text-[12px] text-ink-400">{incomplete}</p> : null}
       </div>
     </Modal>
   );

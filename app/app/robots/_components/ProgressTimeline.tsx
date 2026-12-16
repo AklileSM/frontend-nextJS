@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { AlertTriangle, Check, Minus, X } from 'lucide-react';
 import { formatMissionTime } from '../_lib/missions';
 import type { MissionProgressEvent, MissionProgressStatus } from '../_lib/missions';
 import { friendlyError, hasTechnicalDetail } from '../_lib/friendlyError';
@@ -22,7 +23,7 @@ export function FailureDetail({ raw, className }: { raw: string | null | undefin
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
-            className="mt-0.5 text-[10px] text-ink-500 underline decoration-dotted underline-offset-2 transition hover:text-ink-300"
+            className="mt-0.5 text-[10px] text-ink-400 underline decoration-dotted underline-offset-2 transition hover:text-ink-300"
           >
             {open ? 'Hide details' : 'Show details'}
           </button>
@@ -37,24 +38,30 @@ export function FailureDetail({ raw, className }: { raw: string | null | undefin
   );
 }
 
-const DOT_STYLES: Record<MissionProgressStatus, string> = {
-  pending: 'border-base-700 bg-base-900',
-  running: 'border-amber-300 bg-amber-400',
-  succeeded: 'border-emerald-300 bg-emerald-400',
-  warning: 'border-amber-300 bg-amber-400',
-  failed: 'border-red-300 bg-red-400',
-  skipped: 'border-base-600 bg-base-700',
-  cancelled: 'border-base-600 bg-base-700',
-};
+/** What stands in front of a step: a quiet check when it is done, the blinking dot while it runs. */
+function StepMark({ status }: { status: MissionProgressStatus }) {
+  if (status === 'running') {
+    return (
+      <span className="relative h-2 w-2 rounded-full bg-amber-400">
+        <span className="absolute -inset-1 animate-ping rounded-full bg-amber-400/50" />
+      </span>
+    );
+  }
+  if (status === 'succeeded') return <Check size={14} className="text-ink-300" />;
+  if (status === 'warning') return <AlertTriangle size={13} className="text-amber-400" />;
+  if (status === 'failed') return <X size={14} className="text-red-400" />;
+  if (status === 'pending') return <span className="h-2 w-2 rounded-full border border-base-500" />;
+  return <Minus size={14} className="text-ink-400" />;
+}
 
 const TEXT_STYLES: Record<MissionProgressStatus, string> = {
-  pending: 'text-ink-500',
+  pending: 'text-ink-400',
   running: 'text-amber-100',
   succeeded: 'text-white',
   warning: 'text-amber-100',
   failed: 'text-red-100',
-  skipped: 'text-ink-500',
-  cancelled: 'text-ink-500',
+  skipped: 'text-ink-400',
+  cancelled: 'text-ink-400',
 };
 
 /** A vertical timeline of progress events, used for both a capture mission and a connect run. */
@@ -66,17 +73,15 @@ export function ProgressTimeline({ events }: { events: MissionProgressEvent[] })
         const muted = event.status === 'pending' || event.status === 'skipped' || event.status === 'cancelled';
         return (
           <li key={`${event.id}-${index}`} className={`relative flex gap-3 ${muted ? 'opacity-50' : ''} ${isLast ? '' : 'pb-4'}`}>
-            {!isLast ? <span className="absolute left-[7px] top-4 h-full w-px bg-base-800" /> : null}
-            <span className={`relative mt-1 h-3.5 w-3.5 shrink-0 rounded-full border-2 ${DOT_STYLES[event.status]}`}>
-              {event.status === 'running' ? (
-                <span className="absolute -inset-1 rounded-full bg-amber-400/25 animate-ping" />
-              ) : null}
+            {!isLast ? <span className="absolute bottom-0 left-[7px] top-[22px] w-px bg-base-800" /> : null}
+            <span className="mt-[3px] flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+              <StepMark status={event.status} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className={`min-w-0 text-[13px] ${TEXT_STYLES[event.status]}`}>{event.label}</p>
                 {event.at ? (
-                  <span className="font-mono text-[11px] text-ink-500">{formatMissionTime(event.at)}</span>
+                  <span className="font-mono text-[11px] text-ink-400">{formatMissionTime(event.at)}</span>
                 ) : null}
               </div>
               {event.detail ? (

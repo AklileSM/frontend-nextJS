@@ -302,7 +302,7 @@ export function RobotMapSurface({
                 className={`group absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[10px] font-medium shadow transition ${
                   selected
                     ? 'border-base-950 bg-amber-400 text-base-950'
-                    : 'border-base-950 bg-emerald-400 text-transparent hover:scale-125'
+                    : 'border-white bg-base-800 text-transparent hover:scale-125'
                 } ${placing ? 'pointer-events-none opacity-60' : ''}`}
                 // Counter-rotate so stop numbers and the name tooltip stay upright.
                 style={{

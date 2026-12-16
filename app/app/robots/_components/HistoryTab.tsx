@@ -65,7 +65,7 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
     <div className="rounded-xl border border-base-800 bg-base-950/50">
       <div className="flex items-center gap-3 px-4 py-3">
         <button type="button" onClick={() => setOpen((c) => !c)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <ChevronDown size={14} className={`shrink-0 text-ink-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown size={14} className={`shrink-0 text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`} />
           <span className="w-28 shrink-0 font-mono text-[11px] text-ink-400">{formatMissionTime(mission.created_at)}</span>
           <span className="min-w-0 flex-1 truncate text-[13px] text-white">{routeSummary(mission, 3)}</span>
           {scheduleName ? (
@@ -76,7 +76,7 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
               Scheduled
             </span>
           ) : null}
-          <span title={captured} className="hidden max-w-[55%] shrink-0 truncate font-mono text-[10px] uppercase text-ink-500 sm:inline-block">
+          <span title={captured} className="hidden max-w-[55%] shrink-0 truncate font-mono text-[10px] uppercase text-ink-400 sm:inline-block">
             {captured}
           </span>
           <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${OUTCOME_STYLES[mission.status] ?? 'border-base-800 bg-base-950 text-ink-400'}`}>
@@ -88,7 +88,7 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
             type="button"
             onClick={() => onDelete(mission)}
             title="Delete"
-            className="shrink-0 rounded-lg p-1.5 text-ink-500 transition hover:bg-red-500/10 hover:text-red-200"
+            className="shrink-0 rounded-lg p-1.5 text-ink-400 transition hover:bg-red-500/10 hover:text-red-200"
           >
             <Trash2 size={13} />
           </button>
@@ -101,7 +101,7 @@ function HistoryRow({ mission, onDelete }: { mission: ApiRobotMission; onDelete:
             {missionProgressEvents(mission).map((event, index) => (
               <li key={`${event.id}-${index}`} className="flex items-baseline justify-between gap-3 text-[12px]">
                 <span className={event.status === 'failed' ? 'text-red-200' : 'text-ink-300'}>{event.label}</span>
-                {event.at ? <span className="shrink-0 font-mono text-[10px] text-ink-500">{formatMissionTime(event.at)}</span> : null}
+                {event.at ? <span className="shrink-0 font-mono text-[10px] text-ink-400">{formatMissionTime(event.at)}</span> : null}
               </li>
             ))}
           </ol>

@@ -30,7 +30,7 @@ import { SchedulesTab } from './_components/SchedulesTab';
 import { useRobotTelemetry } from './_hooks/useRobotTelemetry';
 import { isActiveMissionStatus, routeSummary, unavailableCaptures } from './_lib/missions';
 import type { CaptureOutput } from './_lib/missions';
-import { captureModeFor, captureRobotMeta, extraPayloadsOf, type PayloadSelection } from './_lib/payloadOrder';
+import { captureModeFor, captureRobotMeta, type PayloadSelection } from './_lib/payloadOrder';
 import { formatQuietFor } from './_lib/presence';
 
 export const dynamic = 'force-dynamic';
@@ -122,7 +122,6 @@ export default function RobotPage() {
   }, [activeMission, projectSlug, robotId]);
 
   const unavailable = useMemo(() => unavailableCaptures(selectedRobot), [selectedRobot]);
-  const payloadCatalog = useMemo(() => extraPayloadsOf(selectedRobot), [selectedRobot]);
 
   /* The route starts with nothing to capture, so the robot only captures what was picked. A type
    * that stops working (an unplugged LiDAR) is dropped, never swapped for another one. */
@@ -288,38 +287,40 @@ export default function RobotPage() {
         </Link>
       </motion.section>
 
-      <div className="mt-6">
-        <RobotContextBar
-          projects={projects}
-          projectSlug={projectSlug}
-          onProjectChange={setProjectSlug}
-          robots={robots}
-          robotId={robotId}
-          onRobotChange={setRobotId}
-          activeMission={currentMission}
-        />
-      </div>
-      {robotId ? <div className="mt-3"><RobotPayloadsPanel robot={selectedRobot} projectId={projectId} onChanged={refresh} /></div> : null}
-
-      {robotId ? (
-        <div className="mt-3">
-          <ConnectControl
+      <div className="mt-6 rounded-2xl border border-base-800 bg-base-900/60 p-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <RobotContextBar
+            projects={projects}
+            projectSlug={projectSlug}
+            onProjectChange={setProjectSlug}
+            robots={robots}
             robotId={robotId}
-            command={connection.command}
-            robotOnline={presence.online}
-            connectionState={connectionState}
-            submitting={connection.submitting}
-            error={connection.error}
-            timedOut={connection.timedOut}
-            onConnect={connection.connect}
-            onDisconnect={connection.disconnect}
-            onCancel={connection.cancel}
-            onRetry={connection.retry}
+            onRobotChange={setRobotId}
           />
+          {robotId ? (
+            <ConnectControl
+              robotId={robotId}
+              command={connection.command}
+              robotOnline={presence.online}
+              connectionState={connectionState}
+              submitting={connection.submitting}
+              error={connection.error}
+              timedOut={connection.timedOut}
+              onConnect={connection.connect}
+              onDisconnect={connection.disconnect}
+              onCancel={connection.cancel}
+              onRetry={connection.retry}
+            />
+          ) : null}
         </div>
-      ) : null}
+        {robotId && selectedRobot ? (
+          <div className="mt-3 border-t border-base-800 pt-3">
+            <RobotPayloadsPanel robot={selectedRobot} projectId={projectId} onChanged={refresh} />
+          </div>
+        ) : null}
+      </div>
 
-      <div className="mt-6">
+      <div className="mt-6 overflow-x-auto pb-px [&>div]:min-w-max">
         <Tabs tabs={TABS} active={tab} onChange={setTab} railId="robot-tabs" />
       </div>
 
@@ -335,12 +336,13 @@ export default function RobotPage() {
             retiredPoints={retiredPoints}
             selectedIds={selectedIds}
             onToggle={toggleStop}
+            robot={selectedRobot}
             captureOutputs={captureOutputs}
-            onCaptureOutputsChange={setCaptureOutputs}
-            unavailableCaptures={unavailable}
-            payloadCatalog={payloadCatalog}
             extraPayloads={extraPayloads}
-            onExtraPayloadsChange={setExtraPayloads}
+            onCaptureChange={(outputs, payloads) => {
+              setCaptureOutputs(outputs);
+              setExtraPayloads(payloads);
+            }}
             continueOnFailure={continueOnFailure}
             onContinueOnFailureChange={setContinueOnFailure}
             onStart={handleStart}
@@ -357,8 +359,7 @@ export default function RobotPage() {
             projectSlug={projectSlug}
             robotId={robotId}
             capturePoints={capturePoints}
-            unavailableCaptures={unavailable}
-            payloadCatalog={payloadCatalog}
+            robot={selectedRobot}
             onMissionQueued={() => {
               void refresh();
               setTab('progress');
