@@ -24,6 +24,7 @@ import type {
 import type { RobotAssistantDraft } from '@/services/api/robotAssistant';
 import type { CaptureOutput } from '../_lib/missions';
 import { captureModeFor, captureRobotMeta, extraPayloadsOf, extrasFromMeta, type PayloadSelection } from '../_lib/payloadOrder';
+import { scheduleProblem } from '../_lib/robotWords';
 import { PayloadPicker, extrasReady } from './PayloadPicker';
 
 const DAYS = [
@@ -338,11 +339,11 @@ export function SchedulesTab({
     setRunningId(schedule.id);
     try {
       await runRobotMissionSchedule(schedule.id);
-      toast.success('Scheduled task queued');
+      toast.success('The robot will run this schedule now');
       await load();
       onMissionQueued();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not queue the task');
+      toast.error(err instanceof Error ? err.message : 'Could not start the capture');
     } finally {
       setRunningId(null);
     }
@@ -443,7 +444,7 @@ export function SchedulesTab({
 
                   {schedule.last_error ? (
                     <p className="mt-3 rounded-lg border border-red-900/50 bg-red-950/30 px-3 py-2 text-[12px] text-red-300">
-                      {schedule.last_error}
+                      {scheduleProblem(schedule.last_error)}
                     </p>
                   ) : schedule.last_outcome ? (
                     <p className="mt-3 text-[11px] uppercase tracking-wide text-ink-400">
@@ -494,7 +495,7 @@ export function SchedulesTab({
         subtitle={
           assistantDraft
             ? 'The assistant is filling this in as you answer in the chat.'
-            : 'The backend will queue this route automatically.'
+            : 'The robot will run this route by itself at the times you choose.'
         }
         size="lg"
         busy={saving}

@@ -2,30 +2,31 @@
 
 import { useState } from 'react';
 import { AlertTriangle, Check, Minus, X } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { formatMissionTime } from '../_lib/missions';
 import type { MissionProgressEvent, MissionProgressStatus } from '../_lib/missions';
 import { friendlyError, hasTechnicalDetail } from '../_lib/friendlyError';
 
 /**
- * A failure line in plain English, with the raw robot/backend text tucked behind a toggle so
- * operators read something actionable while the original stays one click away for debugging.
+ * A failure line in plain English. Administrators can also open the robot's own text.
  * Shared by the mission progress view and the connect/disconnect progress tree.
  */
 export function FailureDetail({ raw, className }: { raw: string | null | undefined; className?: string }) {
   const [open, setOpen] = useState(false);
+  const isAdmin = useAuth().user?.is_admin ?? false;
   const friendly = friendlyError(raw);
   if (!friendly) return null;
   return (
     <div className={className}>
       <p className="break-words text-red-200">{friendly}</p>
-      {hasTechnicalDetail(raw, friendly) ? (
+      {isAdmin && hasTechnicalDetail(raw, friendly) ? (
         <>
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
             className="mt-0.5 text-[10px] text-ink-400 underline decoration-dotted underline-offset-2 transition hover:text-ink-300"
           >
-            {open ? 'Hide details' : 'Show details'}
+            {open ? 'Hide technical details' : 'Technical details'}
           </button>
           {open ? (
             <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-base-800 bg-base-950 px-2 py-1 font-mono text-[10px] text-ink-400">

@@ -10,7 +10,7 @@ import { groupCounts } from '@/lib/shapes';
 const PILL_STYLE: Record<string, { label: string; bg: string; text: string }> = {
   images:       { label: 'IMG',  bg: 'bg-amber-500/10',   text: 'text-amber-400' },
   videos:       { label: 'VID',  bg: 'bg-steel-500/10',   text: 'text-steel-400' },
-  pointclouds:  { label: 'PCD',  bg: 'bg-violet-500/10',  text: 'text-violet-400' },
+  pointclouds:  { label: '3D',  bg: 'bg-violet-500/10',  text: 'text-violet-400' },
   pdfs:         { label: 'PDF',  bg: 'bg-base-700/50',    text: 'text-ink-300' },
   audio:        { label: 'AUD',  bg: 'bg-emerald-500/10', text: 'text-emerald-300' },
   measurements: { label: 'DATA', bg: 'bg-sky-500/10',     text: 'text-sky-300' },

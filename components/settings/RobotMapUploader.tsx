@@ -47,7 +47,7 @@ export function RobotMapUploader({
 
   const handleUpload = () => {
     if (!yamlFile || !imageFile) {
-      toast.error('Choose both the map .yaml and the map image');
+      toast.error('Choose both files: the map settings and the map picture');
       return;
     }
     setBusy(true);
@@ -86,7 +86,7 @@ export function RobotMapUploader({
                 {map.map_version ? <span className="ml-2 font-mono text-[11px] text-ink-500">v{map.map_version}</span> : null}
               </p>
               <p className="mt-0.5 font-mono text-[11px] text-ink-500">
-                {map.width}×{map.height} px · {map.resolution} m/px
+                About {Math.round(map.width * map.resolution)} × {Math.round(map.height * map.resolution)} m
               </p>
             </div>
             <button
@@ -112,9 +112,11 @@ export function RobotMapUploader({
         </p>
       )}
 
-      <div className="grid gap-3 rounded-lg border border-base-800 bg-base-900/40 p-4">
+      <details className="rounded-lg border border-base-800 bg-base-900/40 p-4">
+        <summary className="cursor-pointer text-[12px] text-ink-300">Already have map files? Upload them here</summary>
+        <div className="mt-3 grid gap-3">
         <label className="block">
-          <span className="mb-1.5 block text-[12px] text-ink-400">Map description (.yaml)</span>
+          <span className="mb-1.5 block text-[12px] text-ink-400">Map settings file (.yaml)</span>
           <input
             type="file"
             accept=".yaml,.yml,text/yaml,text/plain"
@@ -123,7 +125,7 @@ export function RobotMapUploader({
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-[12px] text-ink-400">Map image (.pgm or .png)</span>
+          <span className="mb-1.5 block text-[12px] text-ink-400">Map picture (.pgm or .png)</span>
           <input
             type="file"
             accept=".pgm,.png,.jpg,.jpeg,.webp,image/*"
@@ -140,7 +142,8 @@ export function RobotMapUploader({
           {busy ? <Loader2 size={13} className="animate-spin" /> : map ? <Upload size={13} /> : <MapPin size={13} />}
           {map ? 'Replace map' : 'Upload map'}
         </button>
-      </div>
+        </div>
+      </details>
     </div>
   );
 }

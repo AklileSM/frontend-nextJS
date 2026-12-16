@@ -140,7 +140,7 @@ export function PointCloudCanvas({ className = '', density = 1400, paused = fals
       ref={canvasRef}
       className={className}
       role="img"
-      aria-label="Illustrative point-cloud animation"
+      aria-label="Moving picture of a 3D scan"
     />
   );
 }

@@ -10,14 +10,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Cpu, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ApiRobotPayload, ApiRobotSummary } from '@/types/api';
-import { DEFAULT_SHAPE_REGISTRY } from '@/lib/shapes';
 import { getPayloadSetupAccess, listSchedulesWithPayload } from '@/services/apiClient';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { captureChoices } from '../_lib/payloadOrder';
 import { runSetupStep } from '../_lib/payloadSetup';
+import { deviceProblem } from '../_lib/robotWords';
 import { AddPayloadDialog } from './AddPayloadDialog';
 
-const SHAPE_LABELS = new Map(DEFAULT_SHAPE_REGISTRY.shapes.map((s) => [s.key, s.label]));
 
 function statusOf(payload: ApiRobotPayload): string {
   if (payload.status === 'unavailable') return 'Unavailable';
@@ -153,7 +152,7 @@ export function RobotPayloadsPanel({
       setOpen(null);
       await onChanged().catch(() => undefined);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "The robot couldn't remove it.");
+      toast.error(deviceProblem(err instanceof Error ? err.message : null, "The robot couldn't remove it."));
     }
     setRemoval(null);
   };
@@ -188,7 +187,7 @@ export function RobotPayloadsPanel({
         <div className="mt-2 max-h-[340px] divide-y divide-base-800 overflow-y-auto rounded-xl border border-base-800 bg-base-950/60">
           {!reported ? (
             <p className="px-3 py-2.5 text-[12px] text-ink-400">
-              This robot&apos;s agent doesn&apos;t report its payloads, so the 360 camera and LiDAR are assumed.
+              This robot hasn&apos;t said what is connected to it, so the 360 camera and LiDAR are shown.
             </p>
           ) : null}
           {sorted.map((payload) => {
@@ -214,13 +213,13 @@ export function RobotPayloadsPanel({
                 </button>
                 {selected ? (
                   <div className="space-y-1.5 px-3 pb-3 text-[12px]">
-                    {payload.reason ? <p className="text-amber-200/80">{payload.reason}</p> : null}
-                    {payload.detail && payload.available ? <p className="text-ink-300">{payload.detail}</p> : null}
+                    {payload.reason ? <p className="text-amber-200/80">{deviceProblem(payload.reason)}</p> : null}
                     <p className="text-ink-400">
                       Captures:{' '}
-                      {payload.outputs.map((output) => (
-                        `${output.label} (${output.has_viewer ? SHAPE_LABELS.get(output.shape) ?? output.shape : 'download only'})`
-                      )).join(', ')}
+                      {choices
+                        .filter((choice) => choice.payloadId === payload.id)
+                        .map((choice) => (choice.hasViewer ? choice.label : `${choice.label} (download only)`))
+                        .join(', ')}
                     </p>
                     {payload.settings.length ? (
                       <p className="text-ink-400">

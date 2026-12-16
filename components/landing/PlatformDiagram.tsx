@@ -30,28 +30,28 @@ const NODES: LabeledRect[] = [
   {
     x: 160, y: 18, w: 280, h: 116,
     title: 'Field capture',
-    sub: ['Photo · 360° · Video', 'Point cloud (LAS/LAZ)', 'PDF field report'],
+    sub: ['Photo · 360° · Video', '3D scan', 'PDF field report'],
   },
   {
     x: 205, y: 162, w: 190, h: 116,
-    title: 'File asset',
-    sub: ['room_slug', 'capture_date', 'media_type'],
+    title: 'Saved file',
+    sub: ['room', 'date', 'type of capture'],
     accent: true,
   },
   {
     x: 160, y: 304, w: 280, h: 132,
     title: 'Viewer',
-    sub: ['Static · Panorama · Video', 'Point cloud · PDF', 'annotations · AI · flags'],
+    sub: ['Photo · 360° · Video', '3D scan · PDF', 'notes · AI · flags'],
   },
   {
     x: 50, y: 466, w: 200, h: 80,
     title: 'Draft',
-    sub: ['state_json', 'continue editing'],
+    sub: ['saved for later', 'continue editing'],
   },
   {
     x: 350, y: 466, w: 200, h: 80,
     title: 'Published PDF',
-    sub: ['stored in MinIO', 'profile · download'],
+    sub: ['kept in SiteScope', 'ready to download'],
     accent: true,
   },
 ];
@@ -82,7 +82,7 @@ export function PlatformDiagram({ className = '' }: { className?: string }) {
       viewBox="0 0 600 580"
       className={className}
       role="img"
-      aria-label="Diagram: a capture becomes a file asset, opens in a viewer, becomes a draft or a published PDF report"
+      aria-label="Diagram: a capture becomes a saved file, opens in a viewer, becomes a draft or a published PDF report"
     >
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
@@ -131,7 +131,7 @@ export function PlatformDiagram({ className = '' }: { className?: string }) {
         fill={MUTED}
         textAnchor="middle"
       >
-        flow keyed by (room_slug, capture_date)
+        organised by room and date
       </text>
     </svg>
   );

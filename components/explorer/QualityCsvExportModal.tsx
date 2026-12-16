@@ -287,13 +287,13 @@ export function QualityCsvExportModal({
             <ChoiceCard
               checked={scope === 'range'}
               title="Date range"
-              detail="Choose an experiment period."
+              detail="Choose the first and last day."
               onClick={() => setScope('range')}
             />
             <ChoiceCard
               checked={scope === 'all'}
               title="All project dates"
-              detail="Explicit full-history export."
+              detail="Everything since the project started."
               onClick={() => setScope('all')}
             />
           </div>
@@ -354,16 +354,16 @@ export function QualityCsvExportModal({
           <div>
             <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500">Media</p>
             <div className="space-y-2">
-              <ToggleRow checked={mediaTypes.has('image')} label="Images" detail="Appearance, gate and pose metrics" onChange={(checked) => setMedia('image', checked)} />
-              <ToggleRow checked={mediaTypes.has('pointcloud')} label="Point clouds" detail="Count, extent and intensity metrics" onChange={(checked) => setMedia('pointcloud', checked)} />
+              <ToggleRow checked={mediaTypes.has('image')} label="Images" detail="Sharpness, brightness and position checks" onChange={(checked) => setMedia('image', checked)} />
+              <ToggleRow checked={mediaTypes.has('pointcloud')} label="3D scans" detail="Size and coverage checks" onChange={(checked) => setMedia('pointcloud', checked)} />
             </div>
             {mediaTypes.size === 0 && <p className="mt-2 text-[10px] text-red-300">Select at least one media type.</p>}
           </div>
           <div>
             <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500">Capture attempts</p>
             <div role="radiogroup" className="space-y-2">
-              <ChoiceCard checked={attemptScope === 'all'} title="All attempts" detail="Includes rejected and failed recaptures." onClick={() => setAttemptScope('all')} />
-              <ChoiceCard checked={attemptScope === 'selected'} title="Selected only" detail="One uploaded result per asset." onClick={() => setAttemptScope('selected')} />
+              <ChoiceCard checked={attemptScope === 'all'} title="All attempts" detail="Includes pictures that were taken again." onClick={() => setAttemptScope('all')} />
+              <ChoiceCard checked={attemptScope === 'selected'} title="Selected only" detail="One result for each file." onClick={() => setAttemptScope('selected')} />
             </div>
           </div>
         </section>
@@ -376,11 +376,11 @@ export function QualityCsvExportModal({
           </div>
           {estimate && !estimating && (
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <div><p className="text-[10px] text-ink-500">Robot assets</p><p className="mt-0.5 font-mono text-[14px] text-white">{estimate.asset_count.toLocaleString()}</p></div>
+              <div><p className="text-[10px] text-ink-500">Robot files</p><p className="mt-0.5 font-mono text-[14px] text-white">{estimate.asset_count.toLocaleString()}</p></div>
               <div><p className="text-[10px] text-ink-500">CSV rows</p><p className="mt-0.5 font-mono text-[14px] text-white">{estimate.row_count.toLocaleString()}</p></div>
             </div>
           )}
-          {estimate && estimate.row_count === 0 && !estimating && <p className="mt-2 text-[10px] text-ink-500">No robot quality records match these filters.</p>}
+          {estimate && estimate.row_count === 0 && !estimating && <p className="mt-2 text-[10px] text-ink-500">Nothing from the robot fits these choices.</p>}
           {estimate && estimate.row_count >= 100_000 && !estimating && (
             <p className="mt-2 text-[10px] leading-relaxed text-amber-200">This is a large export. Narrow the filters if you do not need the full selection.</p>
           )}

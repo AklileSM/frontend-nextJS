@@ -7,17 +7,17 @@ const LABELS: Record<string, string> = {
   temperature_avg: 'Average temperature',
   temperature_min: 'Min temperature',
   sound_peak: 'Peak sound level',
-  dominant_frequency: 'Dominant frequency',
+  dominant_frequency: 'Main sound frequency',
   leak_rate: 'Leak rate',
   blur_laplacian_var: 'Photo sharpness',
   mean_luminance: 'Photo brightness',
   rms_contrast: 'Photo contrast',
-  clipped_highlight_frac: 'Blown-out highlights',
-  clipped_shadow_frac: 'Crushed shadows',
+  clipped_highlight_frac: 'Too bright',
+  clipped_shadow_frac: 'Too dark',
   pose_deviation_m: 'Distance from planned spot',
-  pose_deviation_deg: 'Heading off by',
-  point_count: 'LiDAR points',
-  bbox_max_extent_m: 'LiDAR scan size',
+  pose_deviation_deg: 'Turned away by',
+  point_count: 'Points in the scan',
+  bbox_max_extent_m: 'Longest side of the scan',
 };
 
 export function measurementLabel(name: string): string {
@@ -31,6 +31,7 @@ export function formatMeasurement(value: number, unit: string | null | undefined
   const digits = abs >= 1000 ? 0 : abs >= 100 ? 1 : abs >= 1 ? 2 : 3;
   const text = value.toLocaleString(undefined, { maximumFractionDigits: digits });
   if (!unit || unit === 'score') return text;
+  if (unit === '0-255') return `${text} of 255`;
   if (unit === 'fraction') return `${(value * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
   if (unit === '°' || unit === '°C') return `${text}${unit}`;
   return `${text} ${unit}`;

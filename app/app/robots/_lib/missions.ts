@@ -1,5 +1,6 @@
 import type { ApiRobotMission, ApiRobotMissionStep, ApiRobotSummary } from '@/types/api';
 import { parseUtcTimestamp } from './robotMap';
+import { deviceProblem, stepNote, stepWords } from './robotWords';
 
 export const ACTIVE_MISSION_STATUSES = [
   'queued',
@@ -141,7 +142,7 @@ export function unavailableCaptures(robot: ApiRobotSummary | null | undefined): 
   const result: UnavailableCaptures = {};
   for (const item of robot?.capture_capabilities ?? []) {
     if (!item.available && (item.output === 'image' || item.output === 'pointcloud')) {
-      result[item.output] = item.reason || 'Not available on the robot right now.';
+      result[item.output] = deviceProblem(item.reason, 'Not available on the robot right now.');
     }
   }
   return result;
@@ -249,13 +250,15 @@ function normalizeProgressEvent(value: unknown, index: number, payloadData = NO_
   const label = typeof value.label === 'string' && value.label.trim() ? value.label : null;
   if (!label) return null;
   const clearLabel = stageLabel(value, label, payloadData);
-  const detail = typeof value.detail === 'string' && value.detail.trim() ? value.detail : null;
+  const status = normalizeProgressStatus(value.status);
+  const raw = typeof value.detail === 'string' && value.detail.trim() ? value.detail : null;
+  const detail = status === 'failed' ? raw : stepNote(raw);
   const at = [value.completed_at_utc, value.updated_at_utc, value.started_at_utc]
     .find((candidate): candidate is string => typeof candidate === 'string');
   return {
     id: typeof value.id === 'string' && value.id.trim() ? value.id : `progress-${index}`,
-    label: clearLabel ?? label,
-    status: normalizeProgressStatus(value.status),
+    label: clearLabel ?? stepWords(label),
+    status,
     detail,
     at,
     stop: typeof value.waypoint_index === 'number' ? value.waypoint_index : undefined,

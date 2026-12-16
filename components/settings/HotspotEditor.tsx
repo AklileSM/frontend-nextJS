@@ -206,13 +206,13 @@ export function HotspotEditor({
     {
       targetRef: modeToggleRef,
       title: 'Pick a hotspot shape',
-      body: 'Zone draws a polygon outline around a room. Pin drops a single marker. Choose one before you click on the floorplan.',
+      body: 'Zone draws an outline around a room. Pin drops a single marker. Choose one before you click on the floorplan.',
       placement: 'bottom',
     },
     {
       targetRef: floorplanWrapperRef,
       title: 'Draw on the floorplan',
-      body: 'In Zone mode, click each corner of the room boundary; click the first dot again to close the polygon. In Pin mode, one click drops the marker. A popover then lets you assign it to a room.',
+      body: 'In Zone mode, click each corner of the room boundary; click the first dot again to finish the shape. In Pin mode, one click drops the marker. Then choose which room it is.',
       placement: 'auto',
     },
     {

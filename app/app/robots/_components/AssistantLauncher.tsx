@@ -39,7 +39,7 @@ type Props = {
 const PICKER_CLASS =
   'min-w-0 flex-1 truncate rounded-md border border-base-700 bg-base-950 px-2 py-1 text-[11px] text-ink-200 outline-none transition focus:border-amber-500';
 
-const EXAMPLES = ['Go to room1 and take a 360 image', 'Create a schedule', 'What waypoints are there?', 'Open the files page', 'Stop'];
+const EXAMPLES = ['Go to room1 and take a 360 image', 'Create a schedule', 'Which places can the robot go to?', 'Open the files page', 'Stop'];
 
 const NUDGES = [
   'Hi! I can help you run the robot or answer questions.',

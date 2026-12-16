@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { Logo } from './Logo';
 
 const links = [
-  { href: '#model', label: 'Data model' },
+  { href: '#model', label: 'How it works' },
   { href: '#viewers', label: 'Viewers' },
   { href: '#reports', label: 'Reports' },
   { href: '#access', label: 'Access' },

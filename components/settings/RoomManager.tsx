@@ -113,7 +113,6 @@ export function RoomManager({
             >
               <div>
                 <p className="text-[13px] font-medium text-white">{room.name}</p>
-                <p className="font-mono text-[11px] text-ink-400">{room.slug}</p>
               </div>
               <button
                 type="button"

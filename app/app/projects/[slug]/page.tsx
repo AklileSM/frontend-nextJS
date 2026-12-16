@@ -76,7 +76,7 @@ export default function ProjectHomePage() {
       >
         <div>
           <p className="font-mono text-[12px] uppercase tracking-[0.22em] text-amber-500">
-            Project · {project.slug}
+            Project
           </p>
           <h1 className="mt-4 font-display text-[40px] font-semibold leading-[1.08] tracking-[-0.018em] text-white sm:text-[48px]">
             {project.name}

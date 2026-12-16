@@ -71,7 +71,7 @@ export function PointCloudViewer() {
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-[12px] tracking-[0.22em] text-amber-500">Point Cloud Viewer</p>
+            <p className="font-mono text-[12px] tracking-[0.22em] text-amber-500">3D scan viewer</p>
             <h1 className="mt-1.5 font-display text-[22px] font-semibold leading-tight tracking-[-0.015em] text-white sm:text-[26px]">
               {ctx.file.file_name}
             </h1>
@@ -106,13 +106,13 @@ export function PointCloudViewer() {
         >
           {potreeUrl ? (
             <iframe
-              title="Point cloud viewer"
+              title="3D scan viewer"
               src={potreeUrl}
               className="h-full w-full border-0"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-[13px] text-ink-400">
-              No point cloud URL, open a file from the explorer.
+              No 3D scan is open. Choose one from the file explorer.
             </div>
           )}
 

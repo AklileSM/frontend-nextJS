@@ -11,6 +11,7 @@ import type {
 } from '@/services/api/robotAssistant';
 import type { ApiRobotCommand, ApiRobotMission } from '@/types/api';
 import type { AssistantPage } from '@/components/assistant/assistantPages';
+import { friendlyError } from '../_lib/friendlyError';
 import { isActiveMissionStatus } from '../_lib/missions';
 import { parseUtcTimestamp } from '../_lib/robotMap';
 
@@ -294,7 +295,7 @@ export function useRobotAssistant({
     if (!latestCommand || latestCommand.kind !== 'connect' || latestCommand.status !== 'failed') return null;
     const created = parseUtcTimestamp(latestCommand.created_at) ?? 0;
     if (created < connectRequestedAt.current - 30000) return null;
-    return latestCommand.detail || 'the connection attempt failed';
+    return friendlyError(latestCommand.detail) ?? 'the connection attempt failed';
   })();
 
   // A connect or disconnect the assistant asked for: report when it lands (or fails). A waiting

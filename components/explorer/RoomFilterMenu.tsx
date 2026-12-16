@@ -139,7 +139,6 @@ export function RoomFilterMenu({ rooms, selected, onChange }: Props) {
                         {isOn && <Check size={11} strokeWidth={3} />}
                       </span>
                       <span className="flex-1 text-left">{room.name}</span>
-                      <span className="font-mono text-[10px] text-ink-400">{room.slug}</span>
                     </button>
                   </li>
                 );

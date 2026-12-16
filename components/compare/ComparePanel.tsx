@@ -462,7 +462,7 @@ export function ComparePanel() {
       let bytes: ArrayBuffer;
       if (draft.pdf_url) {
         const res = await fetch(draft.pdf_url, { headers: { Authorization: `Bearer ${token}` } });
-        if (!res.ok) throw new Error(`Failed to load draft PDF (${res.status})`);
+        if (!res.ok) throw new Error("The draft couldn't be opened. Try again.");
         bytes = await res.arrayBuffer();
       } else {
         const detail = await getComparisonDraft(draft.id);
@@ -518,7 +518,7 @@ export function ComparePanel() {
         <GitCompareArrows size={28} className="text-ink-500" />
         <p className="font-display text-[18px] font-semibold text-white">No project selected</p>
         <p className="max-w-[36ch] text-[13px] leading-relaxed text-ink-400">
-          Open a project first, then click Compare to scope the viewer.
+          Open a project first, then click Compare.
         </p>
         <Link href="/projects" className="mt-2 rounded-md bg-amber-500 px-4 py-2 text-[13px] font-semibold text-base-950 hover:bg-amber-400">
           Go to projects

@@ -12,16 +12,12 @@ export function DataModel() {
   return (
     <Section id="model">
       <SectionHeading
-        eyebrow="Data model"
-        title="Two views. One pivot."
+        eyebrow="How it works"
+        title="Two ways to look. The same files."
         sub={
           <>
-            Every file is keyed by{' '}
-            <code className="rounded bg-base-800 px-1.5 py-0.5 font-mono text-[14px] text-ink-100">
-              (room_slug, capture_date, media_type)
-            </code>
-            . The explorer offers two ways to read that grid: hold a date and group by room, or
-            hold a room and group by date. Same files, same metadata, different lens.
+            Every file belongs to a room and a date. Pick a date to see all the rooms on that day,
+            or pick a room to see how it changed over time.
           </>
         }
       />
@@ -33,7 +29,7 @@ export function DataModel() {
             label="File explorer"
             scope="One date · all rooms"
             primary="2024-10-18"
-            primaryNote="capture_date"
+            primaryNote="Date"
             sections={['Room 2', 'Room 3', 'Room 4', 'Room 5']}
           />
         </Reveal>
@@ -43,7 +39,7 @@ export function DataModel() {
             label="Room explorer"
             scope="One room · all dates"
             primary="Room 2"
-            primaryNote="room_slug"
+            primaryNote="Room"
             sections={['2024-10-09', '2024-10-14', '2024-10-16', '2024-10-18']}
           />
         </Reveal>
@@ -79,7 +75,7 @@ function ExplorerWireframe({ kind, label, scope, primary, primaryNote, sections 
           <span className="font-mono text-[11px] text-ink-300">{scope}</span>
         </div>
         <div className="hidden items-center gap-1.5 sm:flex">
-          {['Images', 'Videos', 'PCD', 'PDF'].map((t, i) => (
+          {['Images', 'Videos', '3D scans', 'PDF'].map((t, i) => (
             <span
               key={t}
               className={`rounded-sm px-2 py-0.5 font-mono text-[10px] ${
@@ -132,12 +128,12 @@ function ExplorerWireframe({ kind, label, scope, primary, primaryNote, sections 
 function Thumb({ idx, variant, sectionIdx }: { idx: number; variant: 'by-room' | 'by-date'; sectionIdx: number }) {
   // Mix media types so the wireframe reads as varied content without revealing
   // any real captures. Type tag in the corner mimics the badge on real cards.
-  const types = ['IMG', 'IMG', 'IMG', 'PCD', 'VID', 'PDF'];
+  const types = ['IMG', 'IMG', 'IMG', '3D', 'VID', 'PDF'];
   const type = types[(idx + sectionIdx + (variant === 'by-room' ? 0 : 1)) % types.length];
 
   const tone =
     type === 'IMG' ? 'from-base-800 to-base-900' :
-    type === 'PCD' ? 'from-amber-500/15 to-base-900' :
+    type === '3D' ? 'from-amber-500/15 to-base-900' :
     type === 'VID' ? 'from-steel-500/15 to-base-900' :
     /* PDF */         'from-base-700 to-base-900';
 
@@ -146,7 +142,7 @@ function Thumb({ idx, variant, sectionIdx }: { idx: number; variant: 'by-room' |
       {/* faint horizon band so it reads as imagery, not solid */}
       {type === 'IMG' && <div className="absolute inset-x-0 top-1/2 h-px bg-base-700" />}
       {/* PCD speckle */}
-      {type === 'PCD' && (
+      {type === '3D' && (
         <div className="absolute inset-2 grid grid-cols-6 gap-1 opacity-60">
           {Array.from({ length: 12 }).map((_, i) => (
             <span key={i} className="block h-0.5 w-0.5 rounded-full bg-amber-500/70" />

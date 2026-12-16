@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2, Map as MapIcon, Play, RotateCcw, Save, Square, XCircle } from 'lucide-react';
+import { isTechnical } from '@/lib/plainMessage';
 import { toast } from 'sonner';
 import { createRobotCommand, getLatestRobotCommand, listRobots } from '@/services/apiClient';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -206,7 +207,7 @@ export function RobotMapRecorder({
           <p className="text-[13px] leading-relaxed text-ink-300">
             The robot maps the site while you drive it with the handheld controller. Saving does the rest:
             the map, the home position and the robot&apos;s settings are updated, the map is uploaded here,
-            and waypoints from the old map are retired.
+            and points from the old map can no longer be used.
           </p>
           <label className="flex items-start gap-2.5 text-[13px] text-ink-200">
             <input
@@ -294,12 +295,12 @@ export function RobotMapRecorder({
           ) : phase === 'failed' ? (
             <p className="flex items-start gap-2 text-[13px] text-red-200">
               <XCircle size={14} className="mt-0.5 shrink-0" />
-              {shown?.detail || 'That did not work.'}
+              {shown?.detail && !isTechnical(shown.detail) ? shown.detail : "That didn't work. Check that the robot and its laptop are on, then try again."}
             </p>
           ) : (
             <p className="flex items-start gap-2 text-[13px] text-emerald-200">
               <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
-              {shown?.detail || 'Done.'}
+              {shown?.detail && !isTechnical(shown.detail) ? shown.detail : 'Done.'}
             </p>
           )}
           {events.length > 0 ? <ProgressTimeline events={events} /> : null}
@@ -311,7 +312,7 @@ export function RobotMapRecorder({
                 href="/app/robots"
                 className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-3 py-2 text-[13px] font-medium text-base-950 transition hover:bg-amber-400"
               >
-                Place the waypoints
+                Place the points
               </Link>
             ) : null}
             {/* Right after a save is when a bad map is noticed, so the way back is offered here too. */}
@@ -388,7 +389,7 @@ export function RobotMapRecorder({
       <ConfirmDialog
         open={confirm === 'rollback'}
         title={`Switch back to ${robotMap?.previous_map_name?.replace(/\.yaml$/, '') ?? 'the previous map'}?`}
-        body="The robot goes back to its previous map and home position, and so does this project. Waypoints placed on that map become usable again, and the ones on the current map are retired until you switch back."
+        body="The robot goes back to its previous map and home position, and so does this project. Points placed on that map work again, and the ones on the current map can't be used until you switch back."
         confirmLabel="Switch back"
         onConfirm={async () => {
           setConfirm(null);

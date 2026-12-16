@@ -135,8 +135,8 @@ export function ProjectSetupTab({
           <div>
             <h3 className="mb-1 text-[14px] font-semibold text-white">Robot map</h3>
             <p className="mb-5 text-[13px] text-ink-400">
-              The map the robot navigates by, from your SLAM toolchain. Capture points and live
-              position are placed on it.
+              The map the robot finds its way with. Your saved points and the robot&apos;s live position
+              are shown on it.
             </p>
             <RobotMapRecorder
               projectId={project.id}

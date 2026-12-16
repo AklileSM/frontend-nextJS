@@ -35,7 +35,7 @@ function assessmentSubtitle(viewerKind: Props['viewerKind']): string {
     case 'panorama':
       return 'Panoramic (360°) visual record';
     case 'point-cloud':
-      return 'Three-dimensional point cloud visual record';
+      return '3D scan visual record';
     default:
       return 'Planar (2D) construction image record';
   }

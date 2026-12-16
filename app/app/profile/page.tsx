@@ -268,7 +268,7 @@ export default function ProfilePage() {
       const token = getAccessToken();
       const url = upload.full_src ?? upload.src;
       const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      if (!res.ok) throw new Error("The file couldn't be downloaded. Try again.");
       const blob = await res.blob();
       const objUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -283,19 +283,19 @@ export default function ProfilePage() {
 
   const fetchReportPdfBlob = async (report: ApiReport): Promise<Blob> => {
     if (!report.pdf_url) {
-      throw new Error('This report has no PDF URL.');
+      throw new Error('This report has no PDF yet.');
     }
     const token = getAccessToken();
     const res = await fetch(report.pdf_url, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-    if (!res.ok) throw new Error(`Failed to load PDF (${res.status})`);
+    if (!res.ok) throw new Error("The PDF couldn't be opened. Try again.");
     return res.blob();
   };
 
   const onOpenReport = async (report: ApiReport) => {
     if (!report.pdf_url) {
-      toast.error('This report has no PDF URL.');
+      toast.error('This report has no PDF yet.');
       return;
     }
     const name = `report-${report.id}.pdf`;

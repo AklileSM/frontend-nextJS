@@ -7,9 +7,9 @@ const cols = [
   {
     heading: 'Platform',
     links: [
-      { href: '#model', label: 'Data model' },
+      { href: '#model', label: 'How it works' },
       { href: '#viewers', label: 'Viewers' },
-      { href: '#reports', label: 'Report loop' },
+      { href: '#reports', label: 'Reports' },
       { href: '#compare', label: 'Compare' },
     ],
   },
@@ -35,8 +35,8 @@ export function Footer() {
         <div>
           <Logo />
           <p className="mt-4 max-w-[44ch] text-[14px] leading-[1.7] text-ink-300">
-            Field documentation for indoor construction projects. Photos, panoramas, point
-            clouds, videos, and field reports organised by room and date.
+            Field documentation for indoor construction projects. Photos, 360° images, 3D
+            scans, videos, and field reports organised by room and date.
           </p>
         </div>
 

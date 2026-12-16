@@ -82,7 +82,7 @@ export default function CapturePage() {
         ) : null}
         {waypointLink ? (
           <Link href={waypointLink} className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300">
-            <LineChart size={12} /> This waypoint over time
+            <LineChart size={12} /> This stop over time
           </Link>
         ) : null}
       </div>

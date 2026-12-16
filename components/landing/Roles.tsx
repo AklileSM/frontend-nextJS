@@ -29,15 +29,11 @@ export function Roles() {
     <Section id="access">
       <SectionHeading
         eyebrow="Access"
-        title="Three roles. Read live from the database."
+        title="Three roles. Changes apply right away."
         sub={
           <>
-            Permission changes take effect on the next request, no token refresh, no logout. The{' '}
-            <code className="rounded bg-base-800 px-1.5 py-0.5 font-mono text-[14px] text-ink-100">
-              role
-            </code>{' '}
-            claim in the JWT is ignored on the server; authorisation always reads the live user
-            row.
+            Change what someone may do and it applies straight away. They don&apos;t need to sign out
+            and in again.
           </>
         }
       />

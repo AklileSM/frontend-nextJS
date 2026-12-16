@@ -251,7 +251,6 @@ function ProjectSwitcher({ projects, currentSlug }: { projects: ApiProject[] | n
                       }`}
                     >
                       <span className="font-medium">{p.name}</span>
-                      <code className="font-mono text-[11px] text-ink-400">{p.slug}</code>
                     </button>
                   </li>
                 );

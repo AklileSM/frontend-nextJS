@@ -4,8 +4,7 @@
  * stack-trace messages), which travels verbatim all the way to the screen. This maps the
  * recognizable ones to human language; anything unmatched falls back to a safe generic line.
  *
- * The raw text is never discarded, callers keep it and show it behind a "technical details"
- * toggle, so this only changes what is shown first, not what is available for debugging.
+ * The raw text is never discarded: administrators can open it behind a "technical details" toggle.
  */
 
 type Rule = { tokens: string[]; message: string };
@@ -47,7 +46,7 @@ const RULES: Rule[] = [
   },
 ];
 
-const GENERIC = 'Something went wrong at this stop.';
+const GENERIC = 'Something went wrong. Try again.';
 
 /** Plain-English version of a raw failure string, or null if there is no failure text. */
 export function friendlyError(raw: string | null | undefined): string | null {

@@ -23,7 +23,7 @@ const CARDS = [
     href: '/app/admin/robots',
     icon: KeyRound,
     title: 'Robot pairing',
-    description: 'Create and revoke bootstrap pairing tokens for robot agents',
+    description: 'Connect new robots to SiteScope',
   },
 ];
 

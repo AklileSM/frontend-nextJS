@@ -71,9 +71,9 @@ export function Thumbnail({
     }
     if (isPointcloud && !isPointcloudReady) {
       if (conversionStatus === 'failed') {
-        toast.error(file.conversion_error || 'Point cloud conversion failed. Retry upload or conversion.');
+        toast.error("This 3D scan couldn't be prepared for viewing. Try uploading it again.");
       } else {
-        toast.info('Point cloud is still converting. Please wait until status is READY.');
+        toast.info('This 3D scan is still being prepared. Try again in a few minutes.');
       }
       return;
     }

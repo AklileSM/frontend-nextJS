@@ -17,7 +17,7 @@ export function VerifyEmailContent() {
 
   useEffect(() => {
     if (!token) {
-      setErrorMessage('No verification token found. Please use the link from your email.');
+      setErrorMessage('This link isn\'t complete. Open the link from your email again.');
       setState('error');
       return;
     }

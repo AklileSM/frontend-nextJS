@@ -9,7 +9,7 @@ export default function RobotPairingPage() {
     <RobotPairingManager
       headingPrefix="Operations · Robot pairing"
       heading="Pair a robot"
-      intro="Project owners can create and revoke pairing tokens only for projects they own."
+      intro="Create a one-time code to connect a robot to a project you own."
     />
   );
 }

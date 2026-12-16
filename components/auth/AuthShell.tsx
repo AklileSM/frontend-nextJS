@@ -32,7 +32,7 @@ export function AuthShell({ title, subtitle, altLink, children }: Props) {
             Documentation that doesn&rsquo;t go missing.
           </h2>
           <p className="mt-5 text-[16px] leading-[1.7] text-ink-200">
-            Every photo, panorama, video, point cloud, and field report, keyed to the room and
+            Every photo, panorama, video, 3D scan, and field report, keyed to the room and
             date it came from, ready for the timeline that already lives in your team.
           </p>
         </div>

@@ -9,7 +9,7 @@ export default function AdminRobotPairingsPage() {
     <RobotPairingManager
       headingPrefix="Admin · Robot pairing"
       heading="Pairing tokens"
-      intro="Create one-time bootstrap tokens for Jetson agents. Admins can manage all tokens platform-wide."
+      intro="Create a one-time code to connect a robot to SiteScope. Administrators see the codes for every project."
     />
   );
 }

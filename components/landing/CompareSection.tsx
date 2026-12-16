@@ -25,9 +25,9 @@ export function CompareSection() {
             <CompareDiagram />
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-base-800 pt-5">
               <div className="flex flex-wrap items-center gap-2.5 font-mono text-[12px] text-ink-300">
-                <span className="rounded bg-base-800 px-2 py-0.5 text-ink-100">left.draft</span>
+                <span className="rounded bg-base-800 px-2 py-0.5 text-ink-100">left side</span>
                 <span className="text-ink-400">+</span>
-                <span className="rounded bg-base-800 px-2 py-0.5 text-ink-100">right.draft</span>
+                <span className="rounded bg-base-800 px-2 py-0.5 text-ink-100">right side</span>
                 <span className="text-ink-400">→</span>
                 <span className="rounded bg-amber-500/15 px-2.5 py-0.5 text-amber-500">
                   comparison-report.pdf
@@ -45,12 +45,12 @@ export function CompareSection() {
             <h3 className="font-display text-[17px] font-semibold text-white">What gets compared</h3>
             <p>
               Any combination: image vs image, panorama vs panorama, today&apos;s walkthrough vs last
-              month&apos;s. Both selectors are independent and accept the full set of media types.
+              month&apos;s. Both selectors are independent and work with every type of capture.
             </p>
-            <h3 className="mt-2 font-display text-[17px] font-semibold text-white">Drafts persist</h3>
+            <h3 className="mt-2 font-display text-[17px] font-semibold text-white">Drafts are kept</h3>
             <p>
-              A comparison in progress autosaves to a draft. Navigating away with unsaved changes
-              triggers a confirmation dialog so a stray click doesn&apos;t lose the work.
+              A comparison in progress is saved as a draft. If you leave with unsaved changes, SiteScope
+              asks first, so a stray click doesn&apos;t lose your work.
             </p>
           </aside>
         </Reveal>
@@ -116,7 +116,7 @@ function CompareDiagram() {
         fontFamily="var(--font-plex-mono), monospace"
         fill="#F59E0B"
       >
-        publishComparisonDrafts()
+        one report
       </text>
     </svg>
   );

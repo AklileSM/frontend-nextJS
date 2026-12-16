@@ -21,6 +21,7 @@ import {
   type SettingValue,
 } from '../_lib/payloadOrder';
 import { formatCaptureOutputs, joinWords, type CaptureOutput } from '../_lib/missions';
+import { deviceProblem } from '../_lib/robotWords';
 
 type Props = {
   robot: ApiRobotSummary | null;
@@ -274,7 +275,7 @@ export function PayloadPicker({ robot, captureOutputs, extraPayloads, onChange }
                 <p className="text-ink-100">{payload.name}</p>
                 {!payload.available ? (
                   <p className="mt-0.5 flex items-center gap-1.5 text-amber-200">
-                    Not available right now <InfoHint text={payload.reason || 'Not available on the robot right now.'} />
+                    Not available right now <InfoHint text={deviceProblem(payload.reason, 'Not available on the robot right now.')} />
                   </p>
                 ) : null}
                 {settings.length && !expanded ? (

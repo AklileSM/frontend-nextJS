@@ -58,7 +58,7 @@ function renderActivity(row: ApiProjectActivityEntry): Rendering {
       return {
         Icon: Box,
         tint: 'text-violet-300',
-        verb: 'uploaded a point cloud',
+        verb: 'uploaded a 3D scan',
         target: fileName,
         context: [roomName, captureDate].filter(Boolean).join(' · ') || null,
       };

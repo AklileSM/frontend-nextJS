@@ -212,7 +212,7 @@ function ProjectCard({ project, isAdmin, userId }: { project: ApiProject; isAdmi
 
 const FEATURES = [
   { icon: Camera, label: 'Photos & video', body: 'Capture every corner of the site organised by room and date.' },
-  { icon: ScanLine, label: '3D point clouds', body: 'Upload LiDAR scans and explore them in the browser.' },
+  { icon: ScanLine, label: '3D scans', body: 'Upload 3D scans and explore them in the browser.' },
   { icon: FileText, label: 'Field reports', body: 'Annotate captures and publish PDF reports in one click.' },
 ];
 

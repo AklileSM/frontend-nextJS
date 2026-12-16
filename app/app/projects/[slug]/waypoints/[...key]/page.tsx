@@ -47,7 +47,7 @@ export default function WaypointPage() {
       <Link href={`/app/projects/${slug}/files`} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-400 transition-colors hover:text-white">
         <ArrowLeft size={11} /> Files
       </Link>
-      <p className="mt-3 font-mono text-[12px] uppercase tracking-[0.22em] text-amber-500">Waypoint over time</p>
+      <p className="mt-3 font-mono text-[12px] uppercase tracking-[0.22em] text-amber-500">Stop over time</p>
       <h1 className="mt-1 font-display text-[34px] font-semibold leading-tight tracking-[-0.018em] text-white">
         {visits?.find((v) => v.waypoint_name)?.waypoint_name ?? key}
       </h1>
@@ -65,7 +65,7 @@ export default function WaypointPage() {
               onEmpty={() => setHasMeasurements(false)}
             />
           ) : (
-            <EmptyState icon={MapPin} title="No measurements at this waypoint" body="Its visits are listed alongside." />
+            <EmptyState icon={MapPin} title="No measurements at this stop" body="Its visits are listed alongside." />
           )}
         </section>
         <section>

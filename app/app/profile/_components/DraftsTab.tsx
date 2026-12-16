@@ -64,7 +64,7 @@ export function DraftsTab({
                 <ImageIcon size={15} />;
               const typeLabel =
                 d.viewerKind === 'interactive_360' ? 'Panorama' :
-                d.viewerKind === 'static_pcd' || d.viewerKind === 'point-cloud' ? 'Point cloud' :
+                d.viewerKind === 'static_pcd' || d.viewerKind === 'point-cloud' ? '3D scan' :
                 d.kind === 'comparison' ? 'Comparison' :
                 'Image';
               return (

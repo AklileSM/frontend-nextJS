@@ -9,10 +9,11 @@ import type {
   ApiShapeRegistry,
   ApiWaypointVisit,
 } from '@/types/api';
+import { withPlainLabels } from '@/lib/shapes';
 import { apiFetch, getJson, parseApiError } from './core';
 
-export function getShapeRegistry(): Promise<ApiShapeRegistry> {
-  return getJson<ApiShapeRegistry>('/shapes');
+export async function getShapeRegistry(): Promise<ApiShapeRegistry> {
+  return withPlainLabels(await getJson<ApiShapeRegistry>('/shapes'));
 }
 
 export function getCapture(captureId: string): Promise<ApiCapture> {

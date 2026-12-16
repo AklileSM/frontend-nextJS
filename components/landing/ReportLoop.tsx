@@ -7,26 +7,26 @@ const steps = [
   {
     n: '01',
     title: 'Open',
-    body: 'Click any capture from the timeline grid to launch the matching viewer.',
-    notes: ['Static · Panorama · Video · PCD · PDF'],
+    body: 'Click any capture on the timeline and it opens in the right viewer.',
+    notes: ['Photo · 360° · Video · 3D scan · PDF'],
   },
   {
     n: '02',
     title: 'Observe',
-    body: 'Place annotation pins, run AI analysis on the frame, type up manual observations.',
-    notes: ['AI image analysis', 'free-text observations'],
+    body: 'Place pins, let AI describe the picture, and write down what you see.',
+    notes: ['AI description', 'your own notes'],
   },
   {
     n: '03',
     title: 'Flag',
     body: 'Mark the report with the categories your team tracks: safety, quality, schedule.',
-    notes: ['safety_issue', 'quality_issue', 'schedule_delayed'],
+    notes: ['Safety', 'Quality', 'Delayed'],
   },
   {
     n: '04',
     title: 'Save or publish',
-    body: 'Save a draft to come back to, or publish a PDF. Both flow through the same form.',
-    notes: ['save_draft', 'publish_report'],
+    body: 'Save a draft to come back to, or publish a PDF. You use the same form for both.',
+    notes: ['Save draft', 'Publish report'],
   },
 ];
 
@@ -34,13 +34,12 @@ export function ReportLoop() {
   return (
     <Section id="reports">
       <SectionHeading
-        eyebrow="Report loop"
+        eyebrow="Reports"
         title="What you do with a capture, and what comes out."
         sub={
           <>
-            The viewer has a panel is the same surface for taking notes, getting AI
-            help, and producing the final PDF. Drafts and reports share the schema, so resuming
-            tomorrow looks identical to publishing today.
+            One side panel for taking notes, getting help from AI and making the final PDF. Stop
+            halfway and pick up a draft later, exactly as you left it.
           </>
         }
       />

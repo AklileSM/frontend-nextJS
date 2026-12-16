@@ -56,7 +56,7 @@ const TYPE_META: Record<
 > = {
   image:      { gradient: 'from-amber-500/20 via-amber-500/5 to-base-900',   tint: 'text-amber-500',  Icon: ImageIcon, label: 'IMG' },
   video:      { gradient: 'from-steel-500/25 via-steel-500/5 to-base-900',   tint: 'text-steel-400',  Icon: Video,     label: 'VID' },
-  pointcloud: { gradient: 'from-violet-500/25 via-violet-500/5 to-base-900', tint: 'text-violet-300', Icon: Box,       label: 'PCD' },
+  pointcloud: { gradient: 'from-violet-500/25 via-violet-500/5 to-base-900', tint: 'text-violet-300', Icon: Box,       label: '3D' },
   pdf:        { gradient: 'from-base-700/60 via-base-800 to-base-900',       tint: 'text-ink-200',    Icon: FileText,  label: 'PDF' },
 };
 

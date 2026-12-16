@@ -38,7 +38,7 @@ const STEPS: CoachmarkStep[] = [
   {
     targetSelector: '[data-tour="upload-zone"]',
     title: 'Drop or browse',
-    body: 'Drag files onto this zone, or click "choose files". Photos, videos, PDFs, and 3D point clouds are all supported.',
+    body: 'Drag files onto this zone, or click "choose files". Photos, videos, PDFs, and 3D scans are all supported.',
     placement: 'top',
   },
   {

@@ -62,10 +62,9 @@ export function Hero() {
             style={{ transformPerspective: 900, transformOrigin: 'center top' }}
             className="mt-7 text-[18px] leading-[1.7] text-ink-200"
           >
-            SiteScope is the documentation layer for indoor construction projects. Photos, 360°
-            panoramas, video walkthroughs, pcd renders, and field-report PDFs flow into one
-            date-indexed archive keyed to the room they came from, opened in a viewer that
-            understands the format, and turned into a defensible PDF whenever someone asks{' '}
+            SiteScope keeps the record of indoor construction projects. Photos, 360° images, video
+            walkthroughs, 3D scans and field reports are kept in one place, by room and date. Open
+            any of them in your browser, and turn them into a PDF report whenever someone asks{' '}
             <em className="not-italic text-white">when</em> something happened on site.
           </motion.p>
 
@@ -131,10 +130,8 @@ export function Hero() {
               <PlatformDiagram className="h-auto w-full" />
             </div>
             <p className="mt-5 max-w-[64ch] font-mono text-[12px] leading-[1.7] text-ink-300">
-              A capture becomes a file asset keyed by{' '}
-              <code className="rounded bg-base-800 px-1.5 py-0.5 text-ink-100">room_slug</code> and{' '}
-              <code className="rounded bg-base-800 px-1.5 py-0.5 text-ink-100">capture_date</code>;
-              opens in the viewer for its format; produces a draft or a published PDF report.
+              Every capture is saved under its room and date, opens in the right viewer, and can
+              become a draft or a finished PDF report.
             </p>
           </motion.div>
         </motion.div>

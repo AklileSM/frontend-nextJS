@@ -9,7 +9,7 @@ const viewers = [
     label: '01 / Static',
     title: 'Image viewer',
     body:
-      'Pan and zoom on a single photo. Drop annotation pins anywhere; each persists with its (x, y) and a comment. The right panel runs AI analysis and gathers the safety / quality / schedule flags that end up on the published report.',
+      'Zoom in on a single photo and drop pins with comments anywhere on it. The side panel can describe the photo with AI and collects the safety, quality and schedule flags for your report.',
     accepts: '.jpg · .jpeg · .png',
     visual: <ImageVisual />,
   },
@@ -17,23 +17,23 @@ const viewers = [
     label: '02 / Panorama',
     title: '360° viewer',
     body:
-      'Equirectangular captures render in a Three.js sphere with orbit controls. The same annotation and report-builder panel attaches to the sphere, so a measurement at a specific yaw/pitch is recoverable later.',
-    accepts: '.jpg (equirect) · .png',
+      'Look around the room in every direction, as if you were standing in it. Add pins and notes as you would on a photo, and find them again in the same spot later.',
+    accepts: '.jpg · .png',
     visual: <PanoramaVisual />,
   },
   {
     label: '03 / Video',
     title: 'Video player',
     body:
-      'Site walkthroughs and time-lapses stream in an HTML5 player with auth headers attached. Frames can be paused and observations logged against the timestamp, so a report references exactly the moment in question.',
+      'Watch site walkthroughs and time-lapses. Pause anywhere and write a note at that moment, so a report points to exactly the right second.',
     accepts: '.mp4 · .webm · .mov',
     visual: <VideoVisual />,
   },
   {
-    label: '04 / Point cloud',
-    title: 'PCD viewer',
+    label: '04 / 3D scan',
+    title: '3D viewer',
     body:
-      'LAS / LAZ files convert to Potree format server-side; the conversion status is polled from the file detail. Once ready, the cloud loads in an embedded Potree iframe with the same draft / report overlay.',
+      'Move through a 3D scan of the site in your browser, with nothing to install. SiteScope prepares each scan after you upload it, and you can add it to a report like any other capture.',
     accepts: '.las · .laz',
     visual: <PointCloudVisual />,
   },
@@ -41,7 +41,7 @@ const viewers = [
     label: '05 / PDF',
     title: 'Report viewer',
     body:
-      'Field-report PDFs already carried back from site open in the in-browser PDF viewer with the user\'s auth token attached, so private files stream through the same access path as everything else, no public links.',
+      'Read field reports without leaving SiteScope. They stay private: only people in the project can open them, and there are no public links.',
     accepts: '.pdf',
     visual: <PdfVisual />,
   },

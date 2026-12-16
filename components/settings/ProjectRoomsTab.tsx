@@ -280,7 +280,6 @@ export function ProjectRoomsTab({
                       {/* Name + slug */}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-white">{room.name}</p>
-                        <p className="font-mono text-[11px] text-ink-500">{room.slug}</p>
                       </div>
 
                       {/* Actions */}

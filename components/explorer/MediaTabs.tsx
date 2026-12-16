@@ -12,7 +12,7 @@ export type MediaTabSpec = { id: MediaTab; label: string; downloadOnly?: boolean
 export const DEFAULT_TABS: MediaTabSpec[] = [
   { id: 'images', label: 'Images' },
   { id: 'videos', label: 'Videos' },
-  { id: 'pointclouds', label: 'Point clouds' },
+  { id: 'pointclouds', label: '3D scans' },
   { id: 'pdfs', label: 'PDFs' },
 ];
 

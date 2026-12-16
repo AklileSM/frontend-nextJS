@@ -11,6 +11,7 @@
  * compatibility. New code should import directly from `services/api/*`.
  */
 import { clearAccessToken, getAccessToken } from '@/auth/authSession';
+import { CANT_REACH_SITESCOPE, requestProblem } from '@/lib/plainMessage';
 
 /** Same-origin prefix. Next.js rewrites `/api/*` server-side to the backend. */
 export const API_BASE = '/api';
@@ -20,23 +21,25 @@ export const API_BASE = '/api';
  *
  * Backend errors come back as `{"detail": "string"}` for app errors or
  * `{"detail": [{msg, loc, ...}, ...]}` for Pydantic 422s. Both shapes are
- * normalised to a plain string here.
+ * normalised to a plain string here, and technical ones are replaced by a plain sentence.
  */
 export async function parseApiError(response: Response): Promise<string> {
   try {
     const j = (await response.json()) as { detail?: unknown };
     const d = j.detail;
-    if (typeof d === 'string') return d;
+    if (typeof d === 'string') return requestProblem(response.status, d);
     if (Array.isArray(d)) {
-      return d
-        .map((x: { msg?: string }) => x?.msg)
+      // Only our own checks ("Value error, …") are written for people.
+      const own = d
+        .map((x: { msg?: string }) => /^Value error, (.+)$/.exec(x?.msg ?? '')?.[1])
         .filter(Boolean)
         .join(', ');
+      return requestProblem(response.status, own);
     }
   } catch {
     // ignore invalid JSON error payloads
   }
-  return `Request failed: ${response.status}`;
+  return requestProblem(response.status);
 }
 
 /**
@@ -58,7 +61,10 @@ export async function apiFetch(path: string, init?: RequestInit, withAuth = true
     const token = getAccessToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers }).catch((err: unknown) => {
+    // The browser's own words for "no connection" are "Failed to fetch".
+    throw err instanceof TypeError ? new Error(CANT_REACH_SITESCOPE) : err;
+  });
   if (
     response.status === 401 &&
     typeof window !== 'undefined' &&

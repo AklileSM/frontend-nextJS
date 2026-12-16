@@ -18,7 +18,7 @@ type Row = { date: string; images: number; videos: number; pointclouds: number; 
 const SERIES: Array<{ key: keyof Omit<Row, 'date'>; label: string; fill: string }> = [
   { key: 'images', label: 'Images', fill: '#F59E0B' },
   { key: 'videos', label: 'Videos', fill: '#2DD4BF' },
-  { key: 'pointclouds', label: 'Point clouds', fill: '#818CF8' },
+  { key: 'pointclouds', label: '3D scans', fill: '#818CF8' },
   { key: 'pdfs', label: 'PDFs', fill: '#6B7280' },
 ];
 

@@ -35,7 +35,7 @@ export function PdfViewer() {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!response.ok) {
-          throw new Error(`Failed to load PDF (${response.status}).`);
+          throw new Error("The PDF couldn't be opened. Try again.");
         }
         const blob = await response.blob();
         if (blob.type && !blob.type.includes('pdf')) {

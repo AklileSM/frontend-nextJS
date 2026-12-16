@@ -8,6 +8,7 @@
 
 import type { ApiRobotPayload, ApiRobotPayloadSetting, ApiRobotSummary } from '@/types/api';
 import { formatCaptureOutputs, unavailableCaptures, type CaptureOutput } from './missions';
+import { deviceProblem } from './robotWords';
 
 export type SettingValue = string | number | boolean;
 
@@ -100,7 +101,7 @@ export function captureChoices(robot: ApiRobotSummary | null | undefined): Captu
         payloadId: payload.id,
         outputId: output.id,
         hasViewer: output.has_viewer,
-        reason: payload.available ? null : payload.reason || 'Not available on the robot right now.',
+        reason: payload.available ? null : deviceProblem(payload.reason, 'Not available on the robot right now.'),
       }
   )));
   // A robot that doesn't list its payloads still has these two.

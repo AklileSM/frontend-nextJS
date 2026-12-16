@@ -23,7 +23,7 @@ export function ResetPasswordForm() {
 
   useEffect(() => {
     if (!token) {
-      setTokenError('No reset token found. Please request a new password reset link.');
+      setTokenError('This link isn\'t complete. Ask for a new password reset link.');
       setValidating(false);
       return;
     }

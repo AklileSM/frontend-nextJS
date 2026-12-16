@@ -56,7 +56,7 @@ export function MeasurementsPanel({ projectRef, date, roomIds, projectSlug }: Pr
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
       <nav aria-label="Waypoints" className="space-y-1.5">
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-500">Waypoints</p>
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-500">Stops</p>
         {waypoints.map((w) => {
           const active = w.waypoint_key === selected;
           const first = w.names[0];
@@ -91,7 +91,7 @@ export function MeasurementsPanel({ projectRef, date, roomIds, projectSlug }: Pr
         {selected && projectSlug ? (
           <div className="mb-3 flex justify-end">
             <Link href={waypointHref(projectSlug, selected)} className="text-[12px] text-amber-400 hover:text-amber-300">
-              Open this waypoint over time →
+              Open this stop over time →
             </Link>
           </div>
         ) : null}

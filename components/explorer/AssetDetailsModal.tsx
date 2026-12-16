@@ -8,10 +8,13 @@ import { getCapture, stopHref } from '@/services/api/captures';
 import { AudioPlayer } from '@/components/captures/AudioPlayer';
 import { Modal } from '@/components/ui/Modal';
 import { formatMeasurement, measurementLabel } from '@/components/measurements/measurementLabels';
-import { opensInViewer } from '@/lib/shapes';
+import { useAuth } from '@/context/AuthContext';
+import { DEFAULT_SHAPE_REGISTRY, opensInViewer } from '@/lib/shapes';
 import type { ApiFileAssetDetails, ApiMeasurement, ApiMediaFile } from '@/types/api';
 
 type JsonRecord = Record<string, unknown>;
+
+const SHAPE_LABELS = new Map(DEFAULT_SHAPE_REGISTRY.shapes.map((s) => [s.key as string, s.label]));
 
 type Props = {
   file: ApiMediaFile;
@@ -20,26 +23,26 @@ type Props = {
 };
 
 const METRIC_LABELS: Record<string, string> = {
-  blur_laplacian_var: 'Sharpness (Laplacian variance)',
-  mean_luminance: 'Mean luminance',
-  rms_contrast: 'RMS contrast',
-  clipped_highlight_frac: 'Clipped highlights',
-  clipped_shadow_frac: 'Clipped shadows',
-  file_bytes: 'Captured file size',
+  blur_laplacian_var: 'Sharpness',
+  mean_luminance: 'Brightness',
+  rms_contrast: 'Contrast',
+  clipped_highlight_frac: 'Too bright',
+  clipped_shadow_frac: 'Too dark',
+  file_bytes: 'File size',
   width: 'Width',
   height: 'Height',
-  is_equirectangular: 'Equirectangular image',
-  pose_available: 'Capture pose available',
-  pose_deviation_m: 'Pose deviation',
-  pose_deviation_xy_m: 'Horizontal pose deviation',
-  pose_deviation_z_m: 'Vertical pose deviation',
-  pose_deviation_deg: 'Heading deviation',
-  point_count: 'Point count',
-  bbox_extent_m: 'Bounding-box extent',
-  bbox_max_extent_m: 'Maximum extent',
-  bbox_volume_m3: 'Bounding-box volume',
-  intensity_nonzero_frac: 'Non-zero intensity',
-  intensity_sampled_points: 'Intensity samples',
+  is_equirectangular: '360 image',
+  pose_available: 'Position known',
+  pose_deviation_m: 'Distance from the planned spot',
+  pose_deviation_xy_m: 'Distance along the floor',
+  pose_deviation_z_m: 'Height difference',
+  pose_deviation_deg: 'Turned away by',
+  point_count: 'Points in the scan',
+  bbox_extent_m: 'Area covered',
+  bbox_max_extent_m: 'Longest side',
+  bbox_volume_m3: 'Space covered',
+  intensity_nonzero_frac: 'Points with brightness',
+  intensity_sampled_points: 'Points checked',
 };
 
 type MetricHelpContent = {
@@ -54,123 +57,123 @@ type MetricHelpContent = {
 // this UI documents the schema-1 limits currently used by the robot.
 const METRIC_HELP: Record<string, MetricHelpContent> = {
   blur_laplacian_var: {
-    description: 'Variance of a four-neighbour Laplacian on the normalized grayscale image. It measures the amount of fine edge detail.',
-    interpretation: 'Higher values generally mean a sharper image; very smooth scenes can also produce a low value.',
-    threshold: 'Pass: at least 60.',
+    description: 'How sharp the picture is.',
+    interpretation: 'Higher is sharper. A plain wall can also give a low number.',
+    threshold: 'Good: 60 or more.',
     thresholdType: 'gate',
   },
   mean_luminance: {
-    description: 'Average grayscale brightness on a scale from 0 (black) to 255 (white).',
-    interpretation: 'Very low values indicate underexposure; very high values indicate overexposure.',
-    threshold: 'Pass: 25 to 235, inclusive.',
+    description: 'How bright the picture is, from 0 (black) to 255 (white).',
+    interpretation: 'Very low is too dark, very high is too bright.',
+    threshold: 'Good: 25 to 235.',
     thresholdType: 'gate',
   },
   rms_contrast: {
-    description: 'Standard deviation of grayscale pixel values, reported on the 0–255 brightness scale.',
-    interpretation: 'Higher values indicate more tonal variation. It does not by itself prove that an image is good or bad.',
-    threshold: 'No automated threshold.',
+    description: 'How much the light and dark parts differ.',
+    interpretation: 'Higher means more contrast. It does not make a picture good or bad.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   clipped_highlight_frac: {
-    description: 'Percentage of evaluated pixels with brightness at or above 250 out of 255, where bright detail is likely lost.',
+    description: 'How much of the picture is so bright that detail is lost.',
     interpretation: 'Lower is better.',
-    threshold: 'Pass: no more than 15%.',
+    threshold: 'Good: 15% or less.',
     thresholdType: 'gate',
   },
   clipped_shadow_frac: {
-    description: 'Percentage of evaluated pixels with brightness at or below 5 out of 255, where dark detail is likely lost.',
+    description: 'How much of the picture is so dark that detail is lost.',
     interpretation: 'Lower is better.',
-    threshold: 'Pass: no more than 25%.',
+    threshold: 'Good: 25% or less.',
     thresholdType: 'gate',
   },
   file_bytes: {
-    description: 'Size of the captured file stored on disk.',
-    interpretation: 'Useful for detecting unusual files, but file size depends on compression and scene detail.',
-    threshold: 'No automated threshold.',
+    description: 'How big the file is.',
+    interpretation: 'An unusually small file can mean something went wrong.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   width: {
-    description: 'Horizontal pixel count of the decoded image.',
-    interpretation: 'Records image resolution; it is not used to accept or reject a capture.',
-    threshold: 'No automated threshold.',
+    description: 'How many pixels wide the picture is.',
+    interpretation: 'More pixels show more detail.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   height: {
-    description: 'Vertical pixel count of the decoded image.',
-    interpretation: 'Records image resolution; it is not used to accept or reject a capture.',
-    threshold: 'No automated threshold.',
+    description: 'How many pixels high the picture is.',
+    interpretation: 'More pixels show more detail.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   is_equirectangular: {
-    description: 'Whether the image aspect ratio matches a 2:1 equirectangular panorama.',
-    interpretation: 'When true, image statistics use only the middle 50% of the panorama height to reduce pole distortion.',
-    threshold: 'Detected when |width / height − 2.0| is below 0.04.',
+    description: 'Whether this picture shows everything around the robot.',
+    interpretation: 'For a 360 image, only the middle part is checked for quality.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   pose_available: {
-    description: 'Whether a localized robot pose was recorded when the asset was captured.',
-    interpretation: 'A pose is required to calculate waypoint position and heading deviation.',
-    threshold: 'No automated threshold.',
+    description: 'Whether the robot knew where it was when it captured this.',
+    interpretation: 'Without it, the distance from the planned spot is unknown.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   pose_deviation_m: {
-    description: 'Three-dimensional distance between the commanded waypoint and the recorded capture pose.',
-    interpretation: 'Lower means the robot captured closer to the requested position.',
-    threshold: 'Advisory limit: no more than 0.35 m. This does not trigger image recapture.',
+    description: 'How far the robot was from the planned spot.',
+    interpretation: 'Lower is better.',
+    threshold: 'Good: 0.35 m or less.',
     thresholdType: 'advisory',
   },
   pose_deviation_xy_m: {
-    description: 'Horizontal distance in the map plane between the commanded waypoint and the recorded capture pose.',
-    interpretation: 'Lower means better horizontal repeatability.',
-    threshold: 'No separate threshold; the 0.35 m advisory limit applies to total pose deviation.',
+    description: 'How far the robot was from the planned spot, measured along the floor.',
+    interpretation: 'Lower is better.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   pose_deviation_z_m: {
-    description: 'Signed vertical difference between the commanded waypoint and the recorded capture pose.',
-    interpretation: 'A value closer to zero means better vertical repeatability.',
-    threshold: 'No separate threshold; the 0.35 m advisory limit applies to total pose deviation.',
+    description: 'How much higher or lower the robot was than planned.',
+    interpretation: 'Closer to zero is better.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   pose_deviation_deg: {
-    description: 'Smallest absolute yaw-angle difference between the commanded heading and the recorded capture heading.',
-    interpretation: 'Lower means the camera faced closer to the requested direction.',
-    threshold: 'Advisory limit: no more than 15°. This does not trigger image recapture.',
+    description: 'How far the robot was turned away from the planned direction.',
+    interpretation: 'Lower is better.',
+    threshold: 'Good: 15° or less.',
     thresholdType: 'advisory',
   },
   point_count: {
-    description: 'Total number of points stored in the LAS or LAZ point cloud.',
-    interpretation: 'Very low counts can indicate an incomplete or empty scan.',
-    threshold: 'Advisory minimum: 50,000 points.',
+    description: 'How many points the 3D scan has.',
+    interpretation: 'A very low number can mean the scan is incomplete.',
+    threshold: 'Good: 50,000 or more.',
     thresholdType: 'advisory',
   },
   bbox_extent_m: {
-    description: 'Point-cloud span along its X, Y, and Z axes, calculated as maximum minus minimum coordinate.',
-    interpretation: 'Shows the physical area covered by the scan.',
-    threshold: 'No separate threshold.',
+    description: 'Length, width and height of the area the scan covers.',
+    interpretation: 'Shows how much of the place was scanned.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   bbox_max_extent_m: {
-    description: 'Largest of the point cloud’s X, Y, and Z bounding-box spans.',
-    interpretation: 'A very small value can indicate that the cloud covers almost no scene.',
-    threshold: 'Advisory minimum: 1.0 m.',
+    description: 'The longest side of the area the scan covers.',
+    interpretation: 'A very small number can mean that almost nothing was scanned.',
+    threshold: 'Good: 1 m or more.',
     thresholdType: 'advisory',
   },
   bbox_volume_m3: {
-    description: 'Volume of the axis-aligned point-cloud bounding box: X span × Y span × Z span.',
-    interpretation: 'Summarizes spatial coverage but can be affected strongly by outliers.',
-    threshold: 'No automated threshold.',
+    description: 'How much space the scan covers.',
+    interpretation: 'A few stray points can make this number too big.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   intensity_nonzero_frac: {
-    description: 'Percentage of sampled point-cloud returns whose recorded intensity is not zero.',
-    interpretation: 'A low value can indicate missing intensity data; it does not necessarily mean the geometry is invalid.',
-    threshold: 'No automated threshold.',
+    description: 'How many of the points also recorded how bright the surface is.',
+    interpretation: 'A low number does not mean the shapes are wrong.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
   intensity_sampled_points: {
-    description: 'Number of points inspected when calculating the non-zero intensity percentage.',
-    interpretation: 'The robot samples at most 200,000 points to limit memory and processing cost.',
-    threshold: 'No automated threshold.',
+    description: 'How many points were looked at for this check.',
+    interpretation: 'Only part of a big scan is checked, to save time.',
+    threshold: 'For information only.',
     thresholdType: 'informational',
   },
 };
@@ -183,17 +186,18 @@ const IMAGE_GATE_METRICS = [
 ];
 
 const ROBOT_METADATA_FIELDS = [
-  { key: 'capture_outputs', label: 'Capture output' },
-  { key: 'source', label: 'Source' },
-  { key: 'scheduled_for', label: 'Scheduled for' },
-  { key: 'agent_robot_id', label: 'Agent robot ID' },
-  { key: 'target_waypoint_pose', label: 'Target waypoint pose' },
-  { key: 'navigation_result', label: 'Navigation result' },
-  { key: 'waypoint_index', label: 'Waypoint index' },
-  { key: 'waypoint_count', label: 'Waypoint count' },
-  { key: 'sensor', label: 'Sensor' },
+  { key: 'capture_outputs', label: 'Ordered' },
+  { key: 'source', label: 'Started by' },
+  { key: 'scheduled_for', label: 'Planned for' },
+  { key: 'agent_robot_id', label: 'Robot' },
+  { key: 'navigation_result', label: 'Drive to the stop' },
+  { key: 'waypoint_index', label: 'Stop number' },
+  { key: 'waypoint_count', label: 'Stops on the route' },
+  { key: 'target_waypoint_pose', label: 'Planned position' },
+  { key: 'pose', label: 'Actual position' },
+  { key: 'sensor', label: 'Device' },
   { key: 'captured_at', label: 'Captured at' },
-  { key: 'pose', label: 'Pose' },
+  { key: 'captured_at_utc', label: 'Captured at' },
 ] as const;
 
 function asRecord(value: unknown): JsonRecord | null {
@@ -210,6 +214,11 @@ function humanize(value: string): string {
   return value
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+/** The server's times are UTC, sometimes without saying so. */
+function utcTime(value: string): string {
+  return new Date(/(Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}Z`).toLocaleString();
 }
 
 function formatBytes(value: number | null | undefined): string {
@@ -246,12 +255,50 @@ function formatMetricValue(key: string, value: unknown): string {
   return String(value);
 }
 
-function formatMetadataValue(value: unknown): string {
+const DRIVE_RESULTS: Record<string, string> = { SUCCEEDED: 'Arrived', ABORTED: "Couldn't get there", FAILED: "Couldn't get there", CANCELED: 'Cancelled', CANCELLED: 'Cancelled' };
+
+/** "x 1.000 m, y 2.000 m, height 0.000 m, facing 90.0°", or null when it isn't a position. */
+function formatPosition(value: unknown): string | null {
+  const pose = asRecord(value);
+  if (!pose || typeof pose.x !== 'number' || typeof pose.y !== 'number') return null;
+  const parts = [`x ${pose.x.toFixed(3)} m`, `y ${pose.y.toFixed(3)} m`];
+  if (typeof pose.z === 'number') parts.push(`height ${pose.z.toFixed(3)} m`);
+  const [qx, qy, qz, qw] = [pose.qx, pose.qy, pose.qz, pose.qw];
+  let facing: number | null = null;
+  if (typeof qz === 'number' && typeof qw === 'number') {
+    const [x, y] = [typeof qx === 'number' ? qx : 0, typeof qy === 'number' ? qy : 0];
+    facing = Math.atan2(2 * (qw * qz + x * y), 1 - 2 * (y * y + qz * qz));
+  } else if (typeof pose.yaw === 'number') {
+    facing = pose.yaw;
+  }
+  if (facing !== null) parts.push(`facing ${((facing * 180) / Math.PI).toFixed(1)}°`);
+  return parts.join(', ');
+}
+
+function formatMetadataValue(key: string, value: unknown): string {
   if (value == null) return '—';
+  const position = formatPosition(value);
+  if (position) return position;
+  if (key === 'capture_outputs' && Array.isArray(value)) {
+    return value.map((item) => (item === 'image' ? '360 image' : SHAPE_LABELS.get(String(item)) ?? humanize(String(item)))).join(', ') || '—';
+  }
+  if (key === 'navigation_result') return DRIVE_RESULTS[String(value).toUpperCase()] ?? humanize(String(value).toLowerCase());
+  if (key === 'source') return humanize(String(value));
+  if (/^(captured_at|scheduled_for)/.test(key) && !Number.isNaN(Date.parse(String(value)))) return utcTime(String(value));
+  if (Array.isArray(value)) return value.map(String).join(', ');
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'number') return value.toLocaleString(undefined, { maximumFractionDigits: 6 });
   if (typeof value === 'string') return value;
   return JSON.stringify(value, null, 2);
+}
+
+/** "blur_laplacian_var_low" -> "Sharpness". */
+function flagWords(flags: string[]): string {
+  const words = flags.map((flag) => {
+    const metric = Object.keys(METRIC_LABELS).sort((a, b) => b.length - a.length).find((key) => flag === key || flag.startsWith(`${key}_`));
+    return metric ? METRIC_LABELS[metric] : humanize(flag);
+  });
+  return [...new Set(words)].join(', ');
 }
 
 function metricIsFlagged(metric: string, flags: string[]): boolean {
@@ -260,9 +307,9 @@ function metricIsFlagged(metric: string, flags: string[]): boolean {
 
 function MetricHelp({ metric, label }: { metric: string; label: string }) {
   const help = METRIC_HELP[metric] ?? {
-    description: `${label} is stored capture metadata.`,
-    interpretation: 'No additional interpretation has been defined for this metric.',
-    threshold: 'No automated threshold.',
+    description: `${label}, as the robot recorded it.`,
+    interpretation: '',
+    threshold: 'For information only.',
     thresholdType: 'informational' as const,
   };
   const thresholdClass = help.thresholdType === 'gate'
@@ -276,7 +323,7 @@ function MetricHelp({ metric, label }: { metric: string; label: string }) {
       <button
         type="button"
         aria-label={`Explain ${label}`}
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-ink-500 outline-none transition hover:bg-base-800 hover:text-amber-300 focus-visible:ring-1 focus-visible:ring-amber-400 focus-visible:text-amber-300"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-ink-400 outline-none transition hover:bg-base-800 hover:text-amber-300 focus-visible:ring-1 focus-visible:ring-amber-400 focus-visible:text-amber-300"
       >
         <CircleHelp size={12} />
       </button>
@@ -287,7 +334,7 @@ function MetricHelp({ metric, label }: { metric: string; label: string }) {
         <span className="block text-[11px] font-medium leading-relaxed text-ink-100">{help.description}</span>
         <span className="mt-1.5 block text-[10px] leading-relaxed text-ink-400">{help.interpretation}</span>
         <span className={`mt-2 block border-t border-base-700 pt-2 text-[10px] font-semibold leading-relaxed ${thresholdClass}`}>
-          {help.thresholdType === 'gate' ? 'Image gate · ' : help.thresholdType === 'advisory' ? 'Advisory only · ' : ''}{help.threshold}
+          {help.threshold}
         </span>
       </span>
     </span>
@@ -295,24 +342,22 @@ function MetricHelp({ metric, label }: { metric: string; label: string }) {
 }
 
 function MetricGrid({ checks, flags, only }: { checks: JsonRecord; flags: string[]; only?: string[] }) {
-  const entries = Object.entries(checks).filter(([key]) => !only || only.includes(key));
+  const entries = Object.entries(checks).filter(([key, value]) => value != null && (!only || only.includes(key)));
   if (!entries.length) return null;
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {entries.map(([key, value]) => {
-        const unavailable = value == null;
         const flagged = metricIsFlagged(key, flags);
         const label = METRIC_LABELS[key] ?? humanize(key);
         return (
           <div key={key} className="relative rounded-md border border-base-800 bg-base-950/55 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${flagged ? 'bg-amber-400' : unavailable ? 'bg-base-600' : 'bg-emerald-400'}`} />
               <p className="min-w-0 truncate text-[11px] text-ink-400" title={label}>
                 {label}
               </p>
               <MetricHelp metric={key} label={label} />
             </div>
-            <p className={`mt-1 break-words font-mono text-[12px] ${flagged ? 'text-amber-200' : unavailable ? 'text-ink-500' : 'text-white'}`}>
+            <p className={`mt-1 break-words font-mono text-[12px] ${flagged ? 'text-amber-200' : 'text-white'}`}>
               {formatMetricValue(key, value)}
             </p>
           </div>
@@ -325,29 +370,29 @@ function MetricGrid({ checks, flags, only }: { checks: JsonRecord; flags: string
 function OverviewRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="grid gap-1 border-b border-base-800/80 py-2.5 last:border-0 sm:grid-cols-[150px_1fr] sm:gap-4">
-      <dt className="text-[11px] text-ink-500">{label}</dt>
+      <dt className="text-[11px] text-ink-400">{label}</dt>
       <dd className={`min-w-0 break-words text-[12px] text-ink-100 ${mono ? 'font-mono' : ''}`}>{value}</dd>
     </div>
   );
 }
 
 function gatePresentation(gate: JsonRecord | null): { label: string; className: string } {
-  if (!gate) return { label: 'Not gated', className: 'bg-base-800 text-ink-300' };
+  if (!gate) return { label: 'Not checked', className: 'bg-base-800 text-ink-300' };
   const mode = String(gate.mode ?? 'observe');
   const passed = gate.passed === true;
   const outcome = String(gate.outcome ?? '');
   if (mode === 'observe') {
     return passed
-      ? { label: 'Observed · within limits', className: 'bg-emerald-500/15 text-emerald-300' }
-      : { label: 'Observed · warning', className: 'bg-amber-500/15 text-amber-200' };
+      ? { label: 'Looks good', className: 'bg-emerald-500/15 text-emerald-300' }
+      : { label: 'Worth checking', className: 'bg-amber-500/15 text-amber-200' };
   }
   if (passed) {
     return {
-      label: outcome === 'passed_after_retry' ? 'Passed after retry' : 'Passed first capture',
+      label: outcome === 'passed_after_retry' ? 'Good after another try' : 'Looks good',
       className: 'bg-emerald-500/15 text-emerald-300',
     };
   }
-  return { label: 'Best attempt uploaded with warning', className: 'bg-amber-500/15 text-amber-200' };
+  return { label: 'Best try kept, worth checking', className: 'bg-amber-500/15 text-amber-200' };
 }
 
 function QualityGateAttempts({ gate }: { gate: JsonRecord }) {
@@ -356,7 +401,7 @@ function QualityGateAttempts({ gate }: { gate: JsonRecord }) {
 
   return (
     <div className="mt-4 space-y-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500">Capture attempts</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">Tries</p>
       {attempts.map((attempt, index) => {
         const attemptGate = asRecord(attempt.gate);
         const attemptQuality = asRecord(attempt.quality);
@@ -369,20 +414,20 @@ function QualityGateAttempts({ gate }: { gate: JsonRecord }) {
           <div key={String(attempt.attempt ?? index + 1)} className={`rounded-md border p-3 ${selected ? 'border-amber-500/50 bg-amber-500/5' : 'border-base-800 bg-base-950/30'}`}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-white">Capture {String(attempt.attempt ?? index + 1)}</span>
-                {selected && <span className="rounded-sm bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300">Selected</span>}
+                <span className="font-mono text-[11px] text-white">Try {String(attempt.attempt ?? index + 1)}</span>
+                {selected && <span className="rounded-sm bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300">Kept</span>}
               </div>
               <span className={`text-[11px] ${captureError || !passed ? 'text-amber-300' : 'text-emerald-300'}`}>
-                {captureError ? 'Capture error' : passed ? 'Passed' : 'Flagged'}
+                {captureError ? 'Failed' : passed ? 'Good' : 'Worth checking'}
               </span>
             </div>
             {captureError ? (
-              <p className="break-words text-[11px] text-amber-200">{captureError}</p>
+              <p className="break-words text-[11px] text-amber-200">This try failed, so the robot tried again.</p>
             ) : (
               <MetricGrid checks={checks} flags={flags} only={IMAGE_GATE_METRICS} />
             )}
             {flags.length > 0 && (
-              <p className="mt-2 text-[10px] text-amber-200/80">{flags.map(humanize).join(' · ')}</p>
+              <p className="mt-2 text-[10px] text-amber-200/80">{flagWords(flags)}</p>
             )}
           </div>
         );
@@ -393,7 +438,7 @@ function QualityGateAttempts({ gate }: { gate: JsonRecord }) {
 
 /** Which payload made the file and which robot stop it belongs to, with the
  *  numbers taken at that stop (flexible payload data). */
-function PayloadAndStop({ details }: { details: ApiFileAssetDetails }) {
+function PayloadAndStop({ details, isAdmin }: { details: ApiFileAssetDetails; isAdmin: boolean }) {
   const payload = details.payload ?? null;
   const capture = details.capture ?? null;
   const [measurements, setMeasurements] = useState<ApiMeasurement[] | null>(null);
@@ -416,25 +461,25 @@ function PayloadAndStop({ details }: { details: ApiFileAssetDetails }) {
       <h3 className="mb-3 font-display text-[15px] font-semibold text-white">Payload and stop</h3>
       <dl className="rounded-md border border-base-800 bg-base-950/30 px-4">
         {payloadName && <OverviewRow label="Captured by" value={payloadName} />}
-        {payload?.kind && <OverviewRow label="Payload kind" value={humanize(String(payload.kind))} />}
-        {payload?.serial && <OverviewRow label="Serial" value={String(payload.serial)} mono />}
+        {isAdmin && payload?.kind && <OverviewRow label="Payload kind" value={humanize(String(payload.kind))} />}
+        {isAdmin && payload?.serial && <OverviewRow label="Serial" value={String(payload.serial)} mono />}
         {payload?.requested_media_type && (
           <OverviewRow
-            label="Sent as"
-            value={`${String(payload.requested_media_type)}: SiteScope can't display this type, so it is kept for download.`}
+            label="Viewing"
+            value="SiteScope can't show this kind of file, so it is kept for download."
           />
         )}
         {capture && (
           <>
             <OverviewRow label="Robot stop" value={capture.waypoint_name ?? capture.waypoint_key ?? 'Unnamed stop'} />
-            <OverviewRow label="Stopped at" value={new Date(capture.captured_at.endsWith('Z') ? capture.captured_at : `${capture.captured_at}Z`).toLocaleString()} />
+            <OverviewRow label="Stopped at" value={utcTime(capture.captured_at)} />
             {capture.robot_username && <OverviewRow label="Robot" value={capture.robot_username} />}
-            {capture.mission_id && (
+            {isAdmin && capture.mission_id && (
               <OverviewRow label="Mission" value={`${capture.mission_id.slice(0, 8)}… · stop ${capture.step_index ?? '?'}`} mono />
             )}
           </>
         )}
-        {notes.map((note) => <OverviewRow key={note} label="Note" value={note} />)}
+        {isAdmin && notes.map((note) => <OverviewRow key={note} label="Note" value={note} />)}
       </dl>
       {capture ? (
         <Link href={stopHref(capture.id)} className="mt-2 inline-flex text-[12px] text-amber-400 hover:text-amber-300">
@@ -459,6 +504,7 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
   const [details, setDetails] = useState<ApiFileAssetDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isAdmin = useAuth().user?.is_admin ?? false;
   const contentUrl = file.full_src || `/api/files/${file.id}/content`;
   const viewable = opensInViewer(file.type);
 
@@ -491,7 +537,7 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
   const captureMetadata = useMemo(
     () => robot
       ? ROBOT_METADATA_FIELDS.flatMap(({ key, label }) => (
-        Object.prototype.hasOwnProperty.call(robot, key)
+        robot[key] != null && !(Array.isArray(robot[key]) && !(robot[key] as unknown[]).length)
           ? [{ key, label, value: robot[key] }]
           : []
       ))
@@ -504,7 +550,7 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
       open={open}
       onClose={onClose}
       size="xl"
-      title="Asset details"
+      title="File details"
       subtitle={details?.display_name ?? file.file_name}
       footer={
         <div className="flex items-center gap-2">
@@ -526,7 +572,7 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
       {loading && (
         <div className="flex min-h-48 items-center justify-center gap-2 text-[13px] text-ink-400">
           <Loader2 size={16} className="animate-spin text-amber-400" />
-          Loading stored metadata…
+          Loading…
         </div>
       )}
 
@@ -542,21 +588,21 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-display text-[15px] font-semibold text-white">File</h3>
               <span className="rounded-sm bg-base-800 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-300">
-                {details.media_type}
+                {SHAPE_LABELS.get(details.media_type) ?? details.media_type}
               </span>
             </div>
             <dl className="rounded-md border border-base-800 bg-base-950/30 px-4">
-              <OverviewRow label="Display name" value={details.display_name} />
+              <OverviewRow label="Name" value={details.display_name} />
               <OverviewRow label="Project" value={details.project_name} />
               <OverviewRow label="Room" value={details.room_name} />
               <OverviewRow label="Capture date" value={details.capture_date} mono />
-              <OverviewRow label="Uploaded" value={new Date(details.created_at).toLocaleString()} />
+              <OverviewRow label="Uploaded" value={utcTime(details.created_at)} />
               <OverviewRow label="File size" value={formatBytes(details.file_size)} />
-              <OverviewRow label="Content type" value={details.content_type ?? 'Not recorded'} mono />
+              {isAdmin ? <OverviewRow label="Content type" value={details.content_type ?? 'Not recorded'} mono /> : null}
             </dl>
             {file.type === 'other' && (
-              <p className="mt-2 text-[11px] text-ink-500">
-                Download only: SiteScope keeps this file but has no viewer for it. Use Download to open it.
+              <p className="mt-2 text-[11px] text-ink-400">
+                Download only: SiteScope keeps this file but can&apos;t show it. Use Download to open it.
               </p>
             )}
             {details.media_type === 'audio' && (
@@ -564,14 +610,14 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
             )}
           </section>
 
-          <PayloadAndStop details={details} />
+          <PayloadAndStop details={details} isAdmin={isAdmin} />
 
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-[15px] font-semibold text-white">Quality checks</h3>
-                <p className="mt-0.5 text-[11px] text-ink-500">
-                  {quality ? `Computed by ${String(quality.computed_by ?? 'robot')} · ${String(quality.media ?? details.media_type)}` : 'No automated quality record was stored.'}
+                <p className="mt-0.5 text-[11px] text-ink-400">
+                  {quality ? 'Checked by the robot when it was captured.' : 'This file was not checked.'}
                 </p>
               </div>
               {quality && <span className={`rounded-sm px-2 py-1 text-[10px] font-semibold ${gateBadge.className}`}>{gateBadge.label}</span>}
@@ -583,28 +629,28 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
                 {qualityFlags.length > 0 && (
                   <div className="mt-3 flex items-start gap-2 rounded-md border border-amber-700/40 bg-amber-500/5 px-3 py-2.5">
                     <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-400" />
-                    <p className="text-[11px] leading-relaxed text-amber-100">Advisory flags: {qualityFlags.map(humanize).join(' · ')}</p>
+                    <p className="text-[11px] leading-relaxed text-amber-100">Worth checking: {flagWords(qualityFlags)}</p>
                   </div>
                 )}
                 {qualityFlags.length === 0 && Object.keys(checks).length > 0 && (
                   <div className="mt-3 flex items-center gap-2 text-[11px] text-emerald-300">
-                    <CheckCircle2 size={14} /> No advisory flags on the selected asset.
+                    <CheckCircle2 size={14} /> Nothing looks wrong with this file.
                   </div>
                 )}
               </>
             ) : (
-              <div className="rounded-md border border-base-800 bg-base-950/30 px-4 py-5 text-[12px] text-ink-500">
-                This file predates automated capture-quality measurements or was uploaded manually.
+              <div className="rounded-md border border-base-800 bg-base-950/30 px-4 py-5 text-[12px] text-ink-400">
+                Only files captured by the robot are checked. This one was uploaded by a person, or is older than the checks.
               </div>
             )}
 
-            {gate && (
+            {gate && isAdmin && (
               <div className="mt-4 rounded-md border border-base-800 bg-base-950/30 p-4">
                 <div className="grid gap-3 sm:grid-cols-4">
-                  <div><p className="text-[10px] text-ink-500">Mode</p><p className="mt-1 text-[12px] text-white">{humanize(String(gate.mode ?? 'observe'))}</p></div>
-                  <div><p className="text-[10px] text-ink-500">Outcome</p><p className="mt-1 text-[12px] text-white">{humanize(String(gate.outcome ?? 'observed'))}</p></div>
-                  <div><p className="text-[10px] text-ink-500">Attempts</p><p className="mt-1 text-[12px] text-white">{String(gate.attempt_count ?? 1)} / {String(gate.max_attempts ?? 1)}</p></div>
-                  <div><p className="text-[10px] text-ink-500">Selected</p><p className="mt-1 text-[12px] text-white">Capture {String(gate.selected_attempt ?? 1)}</p></div>
+                  <div><p className="text-[10px] text-ink-400">Mode</p><p className="mt-1 text-[12px] text-white">{humanize(String(gate.mode ?? 'observe'))}</p></div>
+                  <div><p className="text-[10px] text-ink-400">Outcome</p><p className="mt-1 text-[12px] text-white">{humanize(String(gate.outcome ?? 'observed'))}</p></div>
+                  <div><p className="text-[10px] text-ink-400">Attempts</p><p className="mt-1 text-[12px] text-white">{String(gate.attempt_count ?? 1)} / {String(gate.max_attempts ?? 1)}</p></div>
+                  <div><p className="text-[10px] text-ink-400">Selected</p><p className="mt-1 text-[12px] text-white">Capture {String(gate.selected_attempt ?? 1)}</p></div>
                 </div>
                 <QualityGateAttempts gate={gate} />
               </div>
@@ -615,12 +661,12 @@ export function AssetDetailsModal({ file, open, onClose }: Props) {
             <section>
               <details className="group rounded-md border border-base-800 bg-base-950/30">
                 <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 transition hover:bg-base-900/40">
-                  <h3 className="font-display text-[15px] font-semibold text-white">Robot capture metadata</h3>
-                  <ChevronDown size={14} className="ml-auto text-ink-500 transition-transform group-open:rotate-180" />
+                  <h3 className="font-display text-[15px] font-semibold text-white">Robot details</h3>
+                  <ChevronDown size={14} className="ml-auto text-ink-400 transition-transform group-open:rotate-180" />
                 </summary>
                 <dl className="border-t border-base-800 px-4">
                   {captureMetadata.map(({ key, label, value }) => (
-                    <OverviewRow key={key} label={label} value={formatMetadataValue(value)} mono={typeof value !== 'string'} />
+                    <OverviewRow key={key} label={label} value={formatMetadataValue(key, value)} />
                   ))}
                 </dl>
               </details>
