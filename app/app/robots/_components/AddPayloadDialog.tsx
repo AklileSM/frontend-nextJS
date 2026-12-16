@@ -394,10 +394,27 @@ function MountEditor({ entry, onChange }: EditorProps) {
 
 /* ------------------------------------------------------------------ the trial capture */
 
+function TestClip({ clip, label }: { clip: { type: string; data: string }; label: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    // A blob address, because Safari doesn't play videos from a data: address.
+    const bytes = Uint8Array.from(atob(clip.data), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: clip.type }));
+    element.src = url;
+    return () => {
+      element.removeAttribute('src');
+      URL.revokeObjectURL(url);
+    };
+  }, [clip]);
+  return <video ref={video} controls muted playsInline preload="auto" aria-label={label} className="mb-1 max-h-56 rounded-lg border border-base-800" />;
+}
+
 function TestOutcome({ result }: { result: TestResult }) {
   return (
     <section aria-label="Test result" className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
-      <p className="flex items-center gap-2 text-[13px] text-emerald-200"><CheckCircle2 size={15} /> It works. This is what one capture gives:</p>
+      <p className="flex items-center gap-2 text-[13px] text-emerald-200"><CheckCircle2 size={15} /> The capture worked. Check that it looks right:</p>
       {result.measurements.length ? (
         <ul className="text-[13px] text-white">
           {result.measurements.map((m) => <li key={m.name}>{m.name.replace(/_/g, ' ')}: {m.value.toLocaleString(undefined, { maximumFractionDigits: 3 })} {m.unit ?? ''}</li>)}
@@ -409,6 +426,7 @@ function TestOutcome({ result }: { result: TestResult }) {
             // eslint-disable-next-line @next/next/no-img-element -- a one-off picture from the robot, never stored
             <img src={`data:${file.preview.type};base64,${file.preview.data}`} alt={file.label} className="mb-1 max-h-56 rounded-lg border border-base-800" />
           ) : null}
+          {file.clip ? <TestClip clip={file.clip} label={file.label} /> : null}
           <figcaption>{file.label}: {file.file} ({file.size_bytes >= 1e6 ? `${(file.size_bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size_bytes / 1e3))} KB`})</figcaption>
         </figure>
       ))}

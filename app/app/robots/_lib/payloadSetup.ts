@@ -66,6 +66,8 @@ export type TestResult = {
     file: string;
     size_bytes: number;
     preview: { type: string; data: string } | null;
+    /** A small copy of a video. Missing from robots with older software. */
+    clip?: { type: string; data: string } | null;
   }>;
   measurements: Array<{ name: string; value: number; unit: string | null }>;
   warnings: string[];
